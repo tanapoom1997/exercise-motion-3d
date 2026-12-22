@@ -2,22 +2,30 @@ import { BALL_Y, SIDES } from '../rig/skeleton'
 import type { ArmPose, LegPose, Pose } from '../rig/types'
 import type { Contact, Exercise } from './types'
 
-/** ไขว้แขนแตะไหล่ฝั่งตรงข้าม แขนติดไปกับอกทั้งรอบ มือจึงไม่ดึงคอ แขนขวาทับแขนซ้าย */
-const armL: ArmPose = { kind: 'chest', wrist: [-0.02, 0.15, 0.17], pole: [0.7, -0.8, 0.8] }
-const armR: ArmPose = { kind: 'chest', wrist: [0.02, 0.095, 0.23], pole: [-0.7, -0.8, 0.8] }
+type Arms = Record<'armL' | 'armR', ArmPose>
+/** ไขว้แขนบนอก แขนติดไปกับอกทั้งรอบ มือจึงไม่ดึงคอ แขนขวาทับแขนซ้าย ตอนนอนศอกพักข้างซี่โครง */
+const resting: Arms = {
+  armL: { kind: 'chest', wrist: [-0.02, 0.08, 0.175], pole: [1, -1, 0.15] },
+  armR: { kind: 'chest', wrist: [0.02, 0.05, 0.22], pole: [-1, -1, 0.2] },
+}
+/** ใกล้จุดบนสุดยกศอกขึ้นให้พ้นต้นขา */
+const raised: Arms = {
+  armL: { kind: 'chest', wrist: [-0.02, 0.15, 0.17], pole: [0.7, -0.8, 0.8] },
+  armR: { kind: 'chest', wrist: [0.02, 0.095, 0.23], pole: [-0.7, -0.8, 0.8] },
+}
 const leg = (x: number): LegPose => ({ ball: [x, BALL_Y, 0.92], pitch: 0, knee: [0, 1, 0.3] })
 
 /** `y` คือความสูงของสะโพกที่ทำให้ก้นแตะพื้นพอดีเมื่อเชิงกรานกลิ้งถึง `pitch` */
-const curl = (y: number, pitch: number, abdomen: number, chest: number, neck: number): Pose => ({
+const curl = (y: number, pitch: number, abdomen: number, chest: number, neck: number, arms: Arms): Pose => ({
   pelvis: { pos: [0, y, 0.2], pitch }, abdomen, chest, neck,
-  armL, armR, legL: leg(0.1), legR: leg(-0.1),
+  ...arms, legL: leg(0.1), legR: leg(-0.1),
 })
 
-const lying = curl(0.112, -90, 0, 0, -2)
-const headUp = curl(0.114, -90, 2, 12, 16)
-const shouldersUp = curl(0.114, -88, 16, 24, 14)
-const halfway = curl(0.108, -62, 26, 24, 8)
-const top = curl(0.1, -31, 16, 16, 2)
+const lying = curl(0.112, -90, 0, 0, -2, resting)
+const headUp = curl(0.114, -90, 2, 12, 16, resting)
+const shouldersUp = curl(0.114, -88, 16, 24, 14, resting)
+const halfway = curl(0.108, -62, 26, 24, 8, raised)
+const top = curl(0.1, -31, 16, 16, 2, raised)
 
 export const sitUp: Exercise = {
   id: 'sit-up',

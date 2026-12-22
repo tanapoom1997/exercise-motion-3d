@@ -64,18 +64,28 @@ it('ศีรษะไม่พุ่งนำลำตัว และมือ
   }
 })
 
-it('แขนที่ไขว้ไม่ทะลุกันและไม่ทะลุต้นขาตอนขึ้นสุด', () => {
-  const { joints } = poses[topAt]
-  /** ระยะใกล้สุดระหว่างแกนของสองท่อน */
-  const gap = (a: [Joint, Joint], b: [Joint, Joint]) => {
-    const other = new Line3(joints[b[0]], joints[b[1]])
-    return Math.min(...Array.from({ length: 21 }, (_, i) => {
-      const p = joints[a[0]].clone().lerp(joints[a[1]], i / 20)
-      return p.distanceTo(other.closestPointToPoint(p, true, new Vector3()))
-    }))
+it('แขนที่ไขว้ไม่ทะลุกันและไม่ทะลุต้นขาตลอดรอบ', () => {
+  for (const { joints } of poses) {
+    /** ระยะใกล้สุดระหว่างแกนของสองท่อน */
+    const gap = (a: [Joint, Joint], b: [Joint, Joint]) => {
+      const other = new Line3(joints[b[0]], joints[b[1]])
+      return Math.min(...Array.from({ length: 21 }, (_, i) => {
+        const p = joints[a[0]].clone().lerp(joints[a[1]], i / 20)
+        return p.distanceTo(other.closestPointToPoint(p, true, new Vector3()))
+      }))
+    }
+    expect(gap(['elbowL', 'wristL'], ['elbowR', 'wristR'])).toBeGreaterThan(0.04)
+    for (const s of SIDES) expect(gap([`elbow${s}`, `wrist${s}`], [`hip${s}`, `knee${s}`])).toBeGreaterThan(0.115)
   }
-  expect(gap(['elbowL', 'wristL'], ['elbowR', 'wristR'])).toBeGreaterThan(0.045)
-  for (const s of SIDES) expect(gap([`elbow${s}`, `wrist${s}`], [`hip${s}`, `knee${s}`])).toBeGreaterThan(0.115)
+})
+
+it('ตอนนอนแขนพักบนอก ศอกไม่ชูขึ้นและปลายแขนกับมือขนานไปกับอก', () => {
+  const { joints } = poses[0]
+  for (const s of SIDES) {
+    expect(joints[`elbow${s}`].y - joints[`shoulder${s}`].y).toBeLessThan(0.17)
+    const forearm = joints[`wrist${s}`].clone().sub(joints[`elbow${s}`])
+    expect(Math.abs(90 - MathUtils.radToDeg(forearm.angleTo(new Vector3(0, 1, 0)))), s).toBeLessThan(18)
+  }
 })
 
 it('ลงช้ากว่าขึ้น', () => {
