@@ -1,9 +1,11 @@
 // @vitest-environment node
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
-import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Ray, ShaderLib, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, FrontSide, Mesh, MeshStandardMaterial, Ray, ShaderLib, Vector3 } from 'three'
+import type { Side } from 'three'
 import { MeshBVH } from 'three-mesh-bvh'
 import { describe, expect, it } from 'vitest'
+import { exercises } from '../exercises'
 import { squat } from '../exercises/squat'
 import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
 import { samplePose, solvePose, symmetric } from '../rig/solve'
@@ -46,10 +48,10 @@ function surfaceOf(figure: Figure) {
   const bvh = new MeshBVH(new BufferGeometry()
     .setAttribute('position', new BufferAttribute(new Float32Array(points.flatMap((p) => p.toArray())), 3))
     .setIndex(new BufferAttribute(index.slice(), 1)))
-  /** ผิวนอกสุดเมื่อมองเข้าหา `center` จากทิศ `out` */
-  return (center: Vector3, out: Vector3, from: number, far = from) => {
+  /** ผิวนอกสุดเมื่อมองเข้าหา `center` จากทิศ `out` ระบุ FrontSide เพื่อนับเฉพาะด้านที่หน้าจอวาดจริง */
+  return (center: Vector3, out: Vector3, from: number, far = from, faces: Side = DoubleSide) => {
     const ray = new Ray(center.clone().addScaledVector(out, from), out.clone().negate())
-    const hit = bvh.raycastFirst(ray, 2, 0, far)
+    const hit = bvh.raycastFirst(ray, faces, 0, far)
     return hit && { radius: from - hit.distance, tissue: TISSUE[hit.face!.a], outside: hit.face!.normal.dot(out) > 0 }
   }
 }
@@ -216,6 +218,28 @@ describe('ผิวที่เห็นจากภายนอก', () => {
         for (const [ox, oy, oz] of [[0, -1, 0.6], [0, -0.5, 1], [0.7, -1, 0.6], [1, -0.4, 0.3]]) {
           const hit = surface(target, local(ox, oy, oz).normalize(), 0.065, 0.1)
           if (!hit?.outside) holes.push(`x ${x} z ${z} จาก ${[ox, oy, oz]}`)
+        }
+      }
+    }
+    expect(holes).toEqual([])
+  })
+
+  // ช่วงที่กางขาหรือยกสะโพกจนเห็นใต้เชิงกราน
+  it.each([
+    ['squat', 0], ['squat', 0.5], ['lunge', 0.26], ['push-up', 0], ['plank', 0],
+    ['sit-up', 0], ['sit-up', 0.44], ['glute-bridge', 0], ['glute-bridge', 0.45], ['cross', 0.4],
+  ])('ใต้เชิงกรานปิดสนิท ไม่เห็นข้างในตัว: %s ที่ %f', (id, t) => {
+    const solved = samplePose(exercises.find((e) => e.id === id)!.keyframes, t)
+    const surface = surfaceOf(figureOf(solved))
+    const turned = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(solved.rotations.pelvis)
+    // ครึ่งความกว้างของช่องระหว่างกระดูกนั่งสองข้าง ไล่จากหลังหัวหน่าวไปถึงก้นกบ
+    const holes: string[] = []
+    for (const [z, width] of [[0.02, 0.008], [0.01, 0.016], [0, 0.024], [-0.015, 0.032], [-0.03, 0.036], [-0.045, 0.036]]) {
+      for (const x of [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((k) => k * width)) {
+        const target = turned(x, -0.035, z).add(solved.joints.pelvis)
+        for (const [ox, oz] of [[0, 0], [0, 0.4], [0, 0.8], [0, -0.4], [0, -0.8], [0.35, 0.4], [-0.35, 0.4], [0.35, -0.4], [-0.35, -0.4]]) {
+          const hit = surface(target, turned(ox, -1, oz).normalize(), 1, 1.035, FrontSide)
+          if (!hit) holes.push(`x ${x.toFixed(3)} z ${z} จาก ${[ox, oz]}`)
         }
       }
     }

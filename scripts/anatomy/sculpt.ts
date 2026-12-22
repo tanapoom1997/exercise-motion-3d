@@ -211,6 +211,28 @@ export function tuckGlute(mesh: Mesh) {
 /** ผิวด้านลึกของก้นไม่ใช้สีก้น มิฉะนั้นสีที่เน้นจะลอดช่องขาหนีบมาให้เห็นจากด้านหน้า */
 export const splitDeep = (glute: Sculpt) => splitTissue(glute, (_, normal) => (deep(normal) ? 'other' : 'glutes'))
 
+// ---------- พื้นเชิงกราน ----------
+
+/** ครึ่งความกว้างตามแกน Z จากก้นกบถึงหัวหน่าว ขอบเลยเข้าไปในกระดูกนั่งหรือใต้ก้นเล็กน้อย จึงไม่มีรอยแยก */
+const FLOOR_HALF: [number, number][] = [
+  [0.008, 0.03], [0.02, 0.05], [0.035, 0.06], [0.049, 0.05], [0.058, 0.045], [0.068, 0.038],
+  [0.077, 0.032], [0.087, 0.025], [0.096, 0.019], [0.106, 0.014], [0.114, 0.01],
+]
+/** ความสูงที่กลางตัว อยู่ลึกกว่าขอบล่างของกระดูก */
+const FLOOR_HEIGHT: [number, number][] = [[0.008, 0.792], [0.02, 0.782], [0.035, 0.773], [0.06, 0.771], [0.09, 0.773], [0.106, 0.777], [0.114, 0.783]]
+
+/** กล้ามเนื้อพื้นเชิงกรานในต้นฉบับเว้นช่องกลางตัวไว้ จึงปั้นเป็นแผ่นเรียบแผ่นเดียวขึงปิดระหว่างหัวหน่าว กระดูกนั่ง และก้นกบ */
+export function sculptPelvicFloor(): Sculpt {
+  const [back, front] = [FLOOR_HALF[0][0], FLOOR_HALF.at(-1)![0]]
+  const mesh = grid(24, 10, (v, u) => {
+    const z = lerp(front, back, v)
+    return new Vector3(u * curve(FLOOR_HALF, z), curve(FLOOR_HEIGHT, z) + 0.008 * u ** 2, z)
+  }, true)
+  // เส้นใยวิ่งขวางจากกระดูกเข้าหากลางตัว
+  const fiber = new Float32Array(Array.from({ length: vertexCount(mesh) }, (_, k) => at(mesh, k)).flatMap((p) => [p.z, 0, p.x]))
+  return { mesh, fiber, tendon: new Float32Array(vertexCount(mesh)) }
+}
+
 // ---------- ปีกหลัง ----------
 
 /** จุดเกาะ ไล่จากกลางหลังลงไปขอบกระดูกสะโพก เว้นช่วงเอวไว้ให้เห็นกล้ามเนื้อหลังล่าง */
