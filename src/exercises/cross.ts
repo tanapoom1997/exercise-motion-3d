@@ -5,8 +5,8 @@ import type { Exercise } from './types'
 /** เท้าหลังและสะโพกหมุนนำ หมัดเพิ่งออกจากคาง */
 const drive: Pose = {
   ...guard,
-  pelvis: { pos: [0.015, 0.84, 0.015], pitch: 5, yaw: -16 },
-  twist: 4,
+  pelvis: { pos: [0.015, 0.84, 0.015], pitch: 5, yaw: -14 },
+  twist: 2,
   armL: { ...guard.armL, wrist: [0.095, 1.345, 0.38] },
   armR: { ...guard.armR, wrist: [-0.12, 1.34, 0.4] },
   legR: { ...guard.legR, pitch: 25, yaw: -28, knee: [-0.35, 0, 1] },
@@ -15,8 +15,8 @@ const drive: Pose = {
 /** หมัดใกล้ถึงเป้า ศอกยังชี้ลงและตามอยู่หลังหมัด จึงพุ่งเป็นเส้นตรงโดยศอกไม่กาง */
 const reaching: Pose = {
   ...guard,
-  pelvis: { pos: [0, 0.837, 0.04], pitch: 6, yaw: 4 },
-  twist: 16,
+  pelvis: { pos: [0, 0.837, 0.04], pitch: 6, yaw: 12 },
+  twist: 8,
   armL: { ...guard.armL, wrist: [0.115, 1.34, 0.41] },
   armR: { ...guard.armR, wrist: [-0.055, 1.35, 0.67], pole: [-0.55, -1, 0] },
   legR: { ...guard.legR, pitch: 34, yaw: -12, knee: [-0.1, -0.1, 1] },
@@ -25,8 +25,8 @@ const reaching: Pose = {
 /** แขนสุด: ไหล่หลังแซงไหล่หน้า และพลิกศอกออกให้ฝ่ามือคว่ำลง */
 const extended: Pose = {
   ...guard,
-  pelvis: { pos: [-0.01, 0.835, 0.05], pitch: 6, yaw: 12 },
-  twist: 22,
+  pelvis: { pos: [-0.01, 0.835, 0.05], pitch: 6, yaw: 22 },
+  twist: 12,
   armL: { ...guard.armL, wrist: [0.125, 1.34, 0.42] },
   armR: { ...guard.armR, wrist: [-0.017, 1.355, 0.778], pole: [-1, -0.45, 0] },
   legR: { ...guard.legR, pitch: 38, yaw: -5, knee: [0, -0.1, 1] },
