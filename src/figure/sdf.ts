@@ -103,18 +103,18 @@ function gradient(field: Field, x: number, y: number, z: number, out: Vector3) {
 }
 
 /**
- * ค่า `field` ที่ทุกจุดกริด คำนวณทีละก้อน 3×3×3 ก้อนที่ไกลผิวใช้ค่ากลางก้อนแทนทั้งก้อน
- * เพราะการสร้างผิวต้องการแค่ว่าจุดนั้นอยู่ด้านในหรือด้านนอก
+ * ค่า `field` ที่ทุกจุดกริด คำนวณทีละก้อน 3×3×3 ก้อนที่อยู่นอกผิวไปไกลใช้ค่ากลางก้อนแทนทั้งก้อน
+ * ก้อนด้านในคำนวณครบเสมอ เพราะระยะของทรงรีบอกความลึกด้านในเกินจริง
  */
 function sampleGrid(field: Field, [x0, y0, z0]: number[], [nx, ny, nz]: number[], cell: number) {
   const values = new Float32Array(nx * ny * nz)
-  // ระยะจากกลางก้อนถึงมุมคือ √3 ช่อง เผื่ออีกเท่าตัวเพราะระยะของทรงรีเป็นค่าประมาณ
+  // ระยะจากกลางก้อนถึงมุมคือ √3 ช่อง เผื่ออีกเท่าตัวเพราะระยะเป็นค่าประมาณ
   const far = 2 * Math.sqrt(3) * cell
   for (let k = 0; k < nz; k += 3) {
     for (let j = 0; j < ny; j += 3) {
       for (let i = 0; i < nx; i += 3) {
         const middle = field(x0 + (i + 1) * cell, y0 + (j + 1) * cell, z0 + (k + 1) * cell)
-        const skip = Math.abs(middle) > far
+        const skip = middle > far
         for (let c = k; c < Math.min(k + 3, nz); c++) {
           for (let b = j; b < Math.min(j + 3, ny); b++) {
             for (let a = i; a < Math.min(i + 3, nx); a++) {
