@@ -2,6 +2,13 @@
 
 ใช้ [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow): `main` ต้องใช้งานได้เสมอ งานทุกชิ้นทำบน branch ของตัวเอง แล้วรวมกลับผ่าน pull request
 
+## ทำทีละงาน
+
+- หนึ่งงานคือหนึ่ง branch และหนึ่ง pull request ซอยให้เล็กพอที่จะตรวจจบได้ในรอบเดียว
+- Merge งานปัจจุบันให้เสร็จก่อนเริ่มงานถัดไป
+- ทุกงานที่ merge แล้ว `main` ต้องยังใช้งานได้ แม้ฟีเจอร์ใหญ่ยังไม่ครบ
+- ลำดับงานอยู่ใน[แผนการสร้าง](docs/superpowers/plans/2026-12-22-exercise-3d-library.md#ลำดับส่งงาน)
+
 ## ขั้นตอน
 
 1. อัปเดต `main` แล้วแตก branch ใหม่
