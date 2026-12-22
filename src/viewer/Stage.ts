@@ -10,8 +10,8 @@ import type { Keyframe } from '../rig/types'
 import { fitDistance, motionBounds, viewDirection } from './camera'
 
 const FOV = 28
-/** ใกล้กว่านี้จะเห็นความหยาบของผิวและขอบสี */
-const NEAREST = 1.3
+/** ใกล้กว่านี้จะเห็นแค่บางส่วนของตัว และเห็นความหยาบของผิวกับขอบสี */
+const NEAREST = 2
 const FLOOR_RADIUS = 1.9
 const KEY_TURN = Math.PI / 18
 const KEY_ZOOM = 0.9
@@ -98,8 +98,8 @@ export class Stage {
     key.castShadow = true
     key.shadow.mapSize.set(1024, 1024)
     key.shadow.radius = 5
-    key.shadow.bias = -0.003
-    key.shadow.normalBias = 0.03
+    key.shadow.bias = -0.0006
+    key.shadow.normalBias = 0.008
     Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.4, near: 0.5, far: 8 })
     key.target.position.set(0, 0.8, 0)
 

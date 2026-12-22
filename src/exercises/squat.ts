@@ -50,7 +50,7 @@ export const squat: Exercise = {
   phases: [
     { from: 0, label: 'ย่อลง', breath: 'in' },
     { from: 0.48, label: 'จุดล่างสุด', breath: 'hold' },
-    { from: 0.62, label: 'ดันตัวขึ้น', breath: 'out' },
+    { from: 0.58, label: 'ดันตัวขึ้น', breath: 'out' },
   ],
   contacts: planted,
   thumbT: 0.5,
