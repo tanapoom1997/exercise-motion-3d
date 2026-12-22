@@ -168,7 +168,14 @@ export function weigh(mesh: Mesh, fields: Field[]): Weights[] {
     const sum = raw.reduce((s, w) => s + w, 0)
     raw.forEach((w, f) => { share[f][k] = w / sum })
   }
-  const near = neighborsOf(mesh)
+  // จุดที่ซ้อนกันบนรอยต่อสีใช้น้ำหนักเดียวกัน ไม่อย่างนั้นผิวจะแยกเมื่อขยับ
+  const ids = new Map<string, number>()
+  const same = Array.from({ length: count }, (_, k) => {
+    const key = [0, 1, 2].map((a) => Math.round(mesh.p[k * 3 + a] * 1e6)).join()
+    if (!ids.has(key)) ids.set(key, k)
+    return ids.get(key)!
+  })
+  const near = neighborsOf({ p: mesh.p, i: mesh.i.map((k) => same[k]) })
   for (let round = 0; round < 8; round++) {
     for (const layer of share) {
       const old = layer.slice()
@@ -181,7 +188,7 @@ export function weigh(mesh: Mesh, fields: Field[]): Weights[] {
     const out: Weights = {}
     fields.forEach(({ bone }, f) => {
       const parts: Weights = bone === 'trunk' ? trunk(mesh.p[k * 3 + 1]) : { [bone]: 1 }
-      for (const [name, w] of Object.entries(parts) as [Bone, number][]) out[name] = (out[name] ?? 0) + w * share[f][k]
+      for (const [name, w] of Object.entries(parts) as [Bone, number][]) out[name] = (out[name] ?? 0) + w * share[f][same[k]]
     })
     return out
   })
