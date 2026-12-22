@@ -1,11 +1,12 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
-import { Box3, BufferAttribute, Color, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
+import { Box3, BufferAttribute, Color, MathUtils, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
 import { solvePose, symmetric } from '../rig/solve'
 import type { ArmPose, Hand, LegPose, Pose, Segment, SolvedPose } from '../rig/types'
-import { getBody, MUSCLES } from './body'
+import { muscleWeight } from '../test/mesh'
+import { FADE, getBody, MUSCLES } from './body'
 import type { Muscle } from './body'
 import { Figure } from './Figure'
 import type { FigureColors } from './Figure'
@@ -39,7 +40,13 @@ const skins = (figure: Figure, segment?: Segment): Skin[] => {
   return found
 }
 const partOf = (mesh: Skin) => getBody().find((p) => p.name === mesh.name)!
-const colorsOf = (figure: Figure) => skins(figure).map((m) => Array.from(m.geometry.getAttribute('color').array))
+/** สีที่เห็นจริงที่แต่ละจุด ผสมแบบเดียวกับ shader */
+const colorsOf = (figure: Figure) => skins(figure).map((mesh) => {
+  const depth = mesh.geometry.getAttribute('depth').array
+  const skin = new Color(COLORS.skin).toArray()
+  return Array.from(mesh.geometry.getAttribute('color').array, (c, i) =>
+    MathUtils.lerp(skin[i % 3], c, MathUtils.smoothstep(depth[Math.floor(i / 3)], -FADE, FADE)))
+})
 const worldPoints = (mesh: Skin) => {
   const position = mesh.geometry.getAttribute('position')
   return Array.from({ length: position.count }, (_, i) =>
@@ -49,7 +56,7 @@ const centerOf = (figure: Figure, muscle: Muscle, side: 'L' | 'R' = 'L') => {
   const points = skins(figure).flatMap((mesh) => {
     const part = partOf(mesh)
     return worldPoints(mesh).filter((p, i) =>
-      part.weight[i] > 0.5 && MUSCLES[part.muscle[i]] === muscle && (side === 'L' ? p.x > 0 : p.x < 0))
+      muscleWeight(part, i) > 0.5 && MUSCLES[part.muscle[i]] === muscle && (side === 'L' ? p.x > 0 : p.x < 0))
   })
   return points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length)
 }
@@ -182,11 +189,46 @@ describe('ข้อต่อ', () => {
   })
 })
 
+describe('ก้นตอนย่อ', () => {
+  const squatting = [['ครึ่งทาง', 0.72, 25], ['ล่างสุด', 0.475, 38]] as const
+  /** ผิวนอกสุดด้านหลังสะโพก ไล่จากแนวหลังของสะโพกไปแนวหลังของต้นขา `aside` คือเบนออกข้างกี่องศา */
+  const sweep = (height: number, pitch: number, aside: number) => {
+    const solved = solvePose(stand({ pelvis: { pos: [0, height, -0.2], pitch } }))
+    const figure = new Figure(COLORS)
+    figure.apply(solved)
+    const meshes = [...skins(figure, 'pelvis'), ...skins(figure, 'thighL')]
+    const behind = (segment: Segment) =>
+      new Vector3(0, 0, -1).applyQuaternion(solved.rotations[segment]).setX(0).normalize()
+    const [from, to] = [behind('pelvis'), behind('thighL')]
+    const hip = solved.joints.hipL
+    return Array.from({ length: 21 }, (_, i) => {
+      const out = from.clone().lerp(to, i / 20).normalize()
+        .multiplyScalar(Math.cos(MathUtils.degToRad(aside))).setX(Math.sin(MathUtils.degToRad(aside)))
+      const [hit] = new Raycaster(hip.clone().addScaledVector(out, 1), out.clone().negate(), 0, 1).intersectObjects(meshes, false)
+      const part = partOf(hit.object as Skin)
+      const isGlute = [hit.face!.a, hit.face!.b, hit.face!.c].every((v) =>
+        MUSCLES[part.muscle[v]] === 'glutes' && muscleWeight(part, v) > 0.5)
+      return { radius: 1 - hit.distance, isGlute }
+    })
+  }
+
+  it.each(squatting)('ผิวไม่มีร่องระหว่างสะโพกกับต้นขา: %s', (_name, height, pitch) => {
+    const radii = sweep(height, pitch, 0).map((p) => p.radius)
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.014)
+  })
+
+  it.each(squatting)('สีก้นต่อเนื่องไปถึงด้านข้างสะโพก: %s', (_name, height, pitch) => {
+    for (const aside of [0, 20, 40]) {
+      expect(sweep(height, pitch, aside).map((p) => p.isGlute), `เบนออก ${aside}°`).not.toContain(false)
+    }
+  })
+})
+
 describe('highlight', () => {
   const expected = (muscle: Muscle) => (figure: Figure) =>
     skins(figure).map((mesh) => {
       const part = partOf(mesh)
-      return Array.from(part.muscle, (m, i) => MUSCLES[m] === muscle && part.weight[i] > 0)
+      return Array.from(part.muscle, (m, i) => MUSCLES[m] === muscle && muscleWeight(part, i) > 0)
     })
   const changed = (before: number[][], after: number[][]) =>
     before.map((mesh, m) =>
@@ -206,7 +248,7 @@ describe('highlight', () => {
   const pureColor = (figure: Figure, muscle: Muscle) => {
     for (const mesh of skins(figure)) {
       const part = partOf(mesh)
-      const i = part.weight.findIndex((w, k) => w === 1 && MUSCLES[part.muscle[k]] === muscle)
+      const i = part.muscle.findIndex((m, k) => MUSCLES[m] === muscle && muscleWeight(part, k) === 1)
       if (i >= 0) return new Color().fromBufferAttribute(mesh.geometry.getAttribute('color') as BufferAttribute, i)
     }
     throw new Error(`ไม่พบจุดกลางของ ${muscle}`)
@@ -222,6 +264,35 @@ describe('highlight', () => {
     expect(near(pureColor(figure, 'quads'), COLORS.musclePrimary as string)).toBeLessThan(1e-3)
     expect(near(pureColor(figure, 'glutes'), COLORS.musclePrimary as string)).toBeLessThan(1e-3)
     expect(near(pureColor(figure, 'calves'), COLORS.muscleSecondary as string)).toBeLessThan(1e-3)
+  })
+
+  it('ขอบระหว่างมัดที่เน้นกับมัดข้างเคียงที่ไม่เน้น เปลี่ยนสีต่อเนื่องตามระยะบนผิว', () => {
+    const figure = figureIn(stand())
+    figure.highlight(['quads', 'glutes'], ['lowerBack', 'abs'])
+    let crossings = 0
+    let steep = 0
+    for (const mesh of skins(figure)) {
+      const depth = mesh.geometry.getAttribute('depth').array
+      const position = mesh.geometry.getAttribute('position')
+      const tri = mesh.geometry.index!.array
+      for (let t = 0; t < tri.length; t += 3) {
+        const [a, b] = [tri[t], tri[t + 1]]
+        if (depth[a] < 0 === depth[b] < 0) continue
+        const length = new Vector3().fromBufferAttribute(position, a).distanceTo(new Vector3().fromBufferAttribute(position, b))
+        crossings++
+        if (Math.abs(depth[a] - depth[b]) > 2 * length) steep++
+      }
+    }
+    expect(crossings).toBeGreaterThan(200)
+    expect(steep / crossings).toBeLessThan(0.02)
+    // มัดที่ติดกันและใช้สีเดียวกันไม่มีเส้นสีผิวคั่น
+    const glute = skins(figure, 'thighL').find((m) => m.name === 'thigh')!
+    const part = partOf(glute)
+    const between = Array.from(part.gap).flatMap((gap, i) =>
+      gap < 0.004 && part.edge[i] > 0.008
+      && ['quads', 'glutes'].includes(MUSCLES[part.muscle[i]]) && ['quads', 'glutes'].includes(MUSCLES[part.beside[i]])
+        ? [glute.geometry.getAttribute('depth').getX(i)] : [])
+    for (const depth of between) expect(depth).toBeGreaterThan(FADE)
   })
 
   it('เรียกซ้ำแล้วไม่เหลือสีของมัดเดิม', () => {
