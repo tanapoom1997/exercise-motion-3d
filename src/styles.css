@@ -86,6 +86,7 @@
 .dark {
     --background: #121416;
     /* สีของฉาก 3D ต้องเป็น #rrggbb เพราะ three อ่าน oklch() ไม่ได้ */
+    --stage: #15181b;
     --figure-skin: #c9cac7;
     --figure-prop: #59626b;
     --muscle-primary: #f2542d;

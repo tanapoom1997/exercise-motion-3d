@@ -1,0 +1,188 @@
+import { Color, Mesh, PerspectiveCamera, Scene } from 'three'
+import type { BufferAttribute } from 'three'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { getExercise } from '../exercises'
+import { Stage } from './Stage'
+
+/** jsdom ไม่มี WebGL จึงแทนเฉพาะ renderer ส่วนฉาก กล้อง และตัวละครเป็นของจริง */
+const gl = vi.hoisted(() => ({
+  render: vi.fn(), dispose: vi.fn(), forceContextLoss: vi.fn(), setPixelRatio: vi.fn(), setSize: vi.fn(),
+  isContextLost: vi.fn(() => false),
+}))
+vi.mock('three', async (original) => ({
+  ...(await original<typeof import('three')>()),
+  WebGLRenderer: class {
+    shadowMap = {}
+    render = gl.render
+    dispose = gl.dispose
+    forceContextLoss = gl.forceContextLoss
+    setPixelRatio = gl.setPixelRatio
+    setSize = gl.setSize
+    getContext = () => ({ isContextLost: gl.isContextLost })
+  },
+}))
+
+const THEME = {
+  '--stage': '#101820', '--figure-skin': '#c0c0c0', '--figure-prop': '#506070',
+  '--muscle-primary': '#ff0000', '--muscle-secondary': '#800000',
+}
+const squat = getExercise('squat')!
+const nextFrame = () => vi.advanceTimersByTime(20)
+const lastRender = () => gl.render.mock.lastCall as [Scene, PerspectiveCamera]
+const hideTab = (hidden: boolean) => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+let canvas: HTMLCanvasElement
+let stage: Stage
+let lost: ReturnType<typeof vi.fn<() => void>>
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+  vi.stubGlobal('devicePixelRatio', 3)
+  for (const [name, value] of Object.entries(THEME)) document.documentElement.style.setProperty(name, value)
+  canvas = document.createElement('canvas')
+  vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(360)
+  vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(480)
+  document.body.append(canvas)
+  lost = vi.fn<() => void>()
+  stage = new Stage(canvas, lost)
+  stage.setExercise(squat)
+  stage.resize()
+  nextFrame()
+})
+afterEach(() => {
+  stage.dispose()
+  canvas.remove()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  Object.values(gl).forEach((mock) => mock.mockClear())
+})
+
+it('จำกัด pixel ratio ที่ 2 และวาดเต็มพื้นที่ canvas', () => {
+  expect(Math.max(...gl.setPixelRatio.mock.calls.map(([ratio]) => ratio))).toBe(2)
+  expect(gl.setSize).toHaveBeenLastCalledWith(360, 480, false)
+  expect(lastRender()[1].aspect).toBeCloseTo(0.75)
+})
+
+it('canvas ที่ยังไม่มีขนาดไม่ทำให้กล้องพัง', () => {
+  vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(0)
+  stage.resize()
+  nextFrame()
+  expect(lastRender()[1].position.toArray().every(Number.isFinite)).toBe(true)
+})
+
+it('วาดหนึ่งครั้งต่อเฟรม และไม่วาดเมื่อไม่มีอะไรเปลี่ยน', () => {
+  gl.render.mockClear()
+  stage.setTime(0.2)
+  stage.setTime(0.3)
+  nextFrame()
+  expect(gl.render).toHaveBeenCalledTimes(1)
+  nextFrame()
+  expect(gl.render).toHaveBeenCalledTimes(1)
+})
+
+it('ตัวละครขยับตามเวลา', () => {
+  const pelvis = () => lastRender()[0].getObjectByName('pelvis')!.position.y
+  stage.setTime(0)
+  nextFrame()
+  const standing = pelvis()
+  stage.setTime(0.5)
+  nextFrame()
+  expect(standing - pelvis()).toBeGreaterThan(0.3)
+})
+
+it('หยุดวาดเมื่อแท็บถูกซ่อน และวาดต่อเมื่อกลับมา', () => {
+  hideTab(true)
+  gl.render.mockClear()
+  stage.setTime(0.4)
+  nextFrame()
+  expect(gl.render).not.toHaveBeenCalled()
+  hideTab(false)
+  nextFrame()
+  expect(gl.render).toHaveBeenCalledTimes(1)
+})
+
+it('ใช้สีจากตัวแปรธีมทั้งพื้นหลังและกล้ามเนื้อที่เน้น', () => {
+  const [scene] = lastRender()
+  expect(scene.background).toEqual(new Color(THEME['--stage']))
+  const thigh = scene.getObjectByName('thighL')!.getObjectByName('thigh') as Mesh
+  const color = thigh.geometry.getAttribute('color') as BufferAttribute
+  const red = new Color(THEME['--muscle-primary'])
+  const painted = Array.from({ length: color.count }, (_, i) =>
+    Math.abs(color.getX(i) - red.r) + Math.abs(color.getY(i) - red.g) + Math.abs(color.getZ(i) - red.b) < 0.01)
+  expect(painted.filter(Boolean).length).toBeGreaterThan(20)
+})
+
+it('พื้นจางหายสนิทที่ขอบโดยไม่มีค่าสีเสีย', () => {
+  const floor = lastRender()[0].getObjectByName('floor') as Mesh
+  const alpha = Array.from({ length: floor.geometry.getAttribute('color').count }, (_, i) =>
+    floor.geometry.getAttribute('color').getW(i))
+  expect(alpha.every((a) => a >= 0 && a <= 1)).toBe(true)
+  expect(Math.min(...alpha)).toBeCloseTo(0, 5)
+})
+
+it('เลือกมุมแล้วกล้องย้ายไปด้านนั้น และกลับมาได้แม้ผู้ใช้หมุนไปแล้ว', () => {
+  const camera = lastRender()[1]
+  stage.setView('front')
+  expect(camera.position.z).toBeGreaterThan(1)
+  expect(Math.abs(camera.position.x)).toBeLessThan(0.1)
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+  expect(Math.abs(camera.position.x)).toBeGreaterThan(0.1)
+  stage.setView('front')
+  expect(Math.abs(camera.position.x)).toBeLessThan(0.1)
+  stage.setView('back')
+  expect(camera.position.z).toBeLessThan(-1)
+  stage.setView('side')
+  expect(camera.position.x).toBeGreaterThan(1)
+})
+
+it('ใช้คีย์บอร์ดหมุนและซูมได้ โดยกล้องไม่ลงใต้พื้นและไม่ซูมชิดเกิน', () => {
+  const press = (key: string, times: number) => {
+    for (let i = 0; i < times; i++) canvas.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  }
+  const camera = lastRender()[1]
+  press('ArrowDown', 60)
+  expect(camera.position.y).toBeGreaterThan(0)
+  const far = camera.position.length()
+  press('+', 60)
+  expect(camera.position.length()).toBeLessThan(far)
+  expect(Math.hypot(camera.position.x, camera.position.z)).toBeGreaterThan(0.8)
+})
+
+it('ปรับขนาดจอแล้วยังมองจากทิศเดิม', () => {
+  const camera = lastRender()[1]
+  stage.setView('side')
+  vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(900)
+  stage.resize()
+  expect(camera.position.x).toBeGreaterThan(1)
+  expect(Math.abs(camera.position.z)).toBeLessThan(0.3)
+})
+
+it('แจ้งเมื่อ context หลุด แต่ไม่แจ้งหลัง dispose', () => {
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  expect(lost).toHaveBeenCalledTimes(1)
+  stage.dispose()
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  expect(lost).toHaveBeenCalledTimes(1)
+})
+
+it('dispose คืน WebGL context และไม่วาดเฟรมที่ค้างอยู่', () => {
+  stage.setTime(0.7)
+  gl.render.mockClear()
+  stage.dispose()
+  hideTab(false)
+  nextFrame()
+  expect(gl.render).not.toHaveBeenCalled()
+  expect(gl.dispose).toHaveBeenCalled()
+  expect(gl.forceContextLoss).toHaveBeenCalled()
+})
+
+it('dispose หลัง context หลุดเองไม่สั่งคืน context ซ้ำ', () => {
+  gl.isContextLost.mockReturnValueOnce(true)
+  stage.dispose()
+  expect(gl.dispose).toHaveBeenCalled()
+  expect(gl.forceContextLoss).not.toHaveBeenCalled()
+})

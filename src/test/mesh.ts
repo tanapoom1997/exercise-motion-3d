@@ -1,4 +1,11 @@
 /** ตัวช่วยตรวจผิวสามเหลี่ยม ใช้เฉพาะในเทสต์ */
+import { MathUtils } from 'three'
+import { FADE } from '../figure/body'
+import type { BodyPart } from '../figure/body'
+
+/** จุดนั้นมีสีของมัดตัวเองแค่ไหนเมื่อเน้นเฉพาะมัดนั้น 1 คือเต็ม 0 คือสีผิว */
+export const muscleWeight = (part: BodyPart, i: number) =>
+  MathUtils.smoothstep(Math.min(part.edge[i], part.gap[i] - 2 * FADE), -FADE, FADE)
 
 /** ปัญหาที่ทำให้ผิวไม่ปิด: ขอบที่ไม่มีสามเหลี่ยมอีกด้านมาประกบ และค่าที่ไม่ใช่ตัวเลข */
 export function meshProblems(positions: ArrayLike<number>, index: ArrayLike<number>): string[] {

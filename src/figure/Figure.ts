@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Euler, Group, MathUtils, Matrix
 import type { ColorRepresentation } from 'three'
 import { SEGMENTS, SIDES, sideSign } from '../rig/skeleton'
 import type { Joint, Segment, Side, SolvedPose, Vec3 } from '../rig/types'
-import { getBody, GRIP, MUSCLES } from './body'
+import { FADE, getBody, GRIP, MUSCLES } from './body'
 import type { BodyPart, Hinge, Muscle } from './body'
 import { getProps } from './props'
 import type { PropKind } from './props'
@@ -32,6 +32,7 @@ const sideOf = (segment: Segment): Side | undefined => SIDES.find((s) => segment
 
 type Surface = { mesh: Mesh<BufferGeometry, MeshStandardMaterial>; part: BodyPart }
 type Knuckle = { group: Group; side: Side; hinge: Hinge }
+type Bridge = { group: Group; side: Side; from: Segment; to: Segment }
 
 const turn = ([x, y, z]: Vec3) =>
   new Quaternion().setFromEuler(new Euler(...[x, y, z].map(MathUtils.degToRad) as Vec3))
@@ -49,17 +50,37 @@ function borrow(source: { position: BufferAttribute; normal: BufferAttribute; in
 }
 
 /**
+ * วัสดุผิวที่ผสมสีผิวกับสีของจุดต่อพิกเซล ตามระยะถึงขอบสีใน attribute `depth`
+ * ถ้าผสมที่จุดแทน ขอบสีจะหยักตามรูปสามเหลี่ยม
+ */
+function createSkin(skin: Color) {
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.skin = { value: skin }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float depth;\nvarying float vDepth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 skin;\nvarying float vDepth;')
+      .replace('#include <color_fragment>',
+        `diffuseColor.rgb = mix(skin, vColor.rgb, smoothstep(${-FADE}, ${FADE}, vDepth));`)
+  }
+  return material
+}
+
+/**
  * ตัวละครหุ่นสาธิต เพิ่ม `object` เข้าฉากแล้วเรียก `apply` ทุกเฟรม
  * `object` ใช้พิกัดเดียวกับท่า คือพื้นอยู่ที่ y = 0
  */
 export class Figure {
   readonly object = new Group()
-  readonly #skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })
+  readonly #skin: MeshStandardMaterial
   readonly #metal = new MeshStandardMaterial({ roughness: 0.45, metalness: 0.25 })
   readonly #palette: Record<'skin' | 'primary' | 'secondary', Color>
   readonly #segments = {} as Record<Segment, Group>
   readonly #surfaces = {} as Record<Segment, Surface[]>
   readonly #knuckles: Knuckle[] = []
+  readonly #bridges: Bridge[] = []
   readonly #dumbbells: Mesh[] = []
   readonly #barbell: Mesh
   #prop: PropKind = 'none'
@@ -71,6 +92,7 @@ export class Figure {
       primary: new Color(colors.musclePrimary),
       secondary: new Color(colors.muscleSecondary),
     }
+    this.#skin = createSkin(this.#palette.skin)
     this.#metal.color.set(colors.prop)
     for (const segment of SEGMENTS) this.#addSegment(segment)
 
@@ -99,6 +121,7 @@ export class Figure {
     const hinges = new Map<string, Group>()
     this.#surfaces[segment] = getBody().filter((part) => part.segment === name).map((part) => {
       const geometry = borrow(part)
+      geometry.setAttribute('depth', new BufferAttribute(new Float32Array(part.position.count), 1))
       geometry.setAttribute('color', new BufferAttribute(new Float32Array(part.position.count * 3), 3))
       const mesh = new Mesh(geometry, this.#skin)
       mesh.name = part.name
@@ -110,6 +133,10 @@ export class Figure {
         hinges.set(part.name, parent)
         ;(hinges.get(part.hinge.parent ?? '') ?? group).add(parent)
         this.#knuckles.push({ group: parent, side, hinge: part.hinge })
+      } else if (part.halfwayTo && side) {
+        parent = new Group()
+        group.add(parent)
+        this.#bridges.push({ group: parent, side, from: segment, to: part.halfwayTo })
       }
       parent.add(mesh)
       return { mesh, part }
@@ -130,6 +157,12 @@ export class Figure {
       const group = this.#segments[segment]
       group.position.copy(pose.joints[ORIGIN[segment]])
       group.quaternion.copy(pose.rotations[segment])
+    }
+    for (const { group, side, from, to } of this.#bridges) {
+      const own = pose.rotations[from]
+      group.quaternion.copy(own).invert().multiply(own.clone().slerp(pose.rotations[to], 0.5))
+      // พิกัดข้างขวากลับด้านตามแกน X
+      if (side === 'R') group.quaternion.set(group.quaternion.x, -group.quaternion.y, -group.quaternion.z, group.quaternion.w)
     }
     this.#grip = { ...pose.grip }
     this.#curlFingers()
@@ -157,17 +190,23 @@ export class Figure {
 
   /** เน้นสีกล้ามเนื้อหลักและรอง ส่วนที่เหลือกลับเป็นสีผิว มัดที่อยู่ทั้งสองกลุ่มใช้สีหลัก */
   highlight(primary: Muscle[], secondary: Muscle[]) {
-    const { skin } = this.#palette
     const tints = MUSCLES.map((muscle) =>
       primary.includes(muscle) ? this.#palette.primary
-        : secondary.includes(muscle) ? this.#palette.secondary : skin)
-    const mixed = new Color()
+        : secondary.includes(muscle) ? this.#palette.secondary : undefined)
     for (const { mesh, part } of Object.values(this.#surfaces).flat()) {
       const color = mesh.geometry.getAttribute('color') as BufferAttribute
+      const depth = mesh.geometry.getAttribute('depth') as BufferAttribute
       for (let i = 0; i < color.count; i++) {
-        mixed.lerpColors(skin, tints[part.muscle[i]], part.weight[i]).toArray(color.array, i * 3)
+        const own = tints[part.muscle[i]]
+        const other = tints[part.beside[i]]
+        const edge = part.edge[i]
+        const gap = part.gap[i]
+        // ระยะติดลบต่อเนื่องไปในมัดที่ไม่เน้น ขอบสีจึงเรียบ ส่วนมัดสีเดียวกันไม่ต้องมีเส้นคั่น
+        depth.array[i] = !own ? Math.min(edge, -gap - 2 * FADE) : own === other ? edge : Math.min(edge, gap - 2 * FADE)
+        ;(own ?? other ?? this.#palette.skin).toArray(color.array, i * 3)
       }
       color.needsUpdate = true
+      depth.needsUpdate = true
     }
   }
 

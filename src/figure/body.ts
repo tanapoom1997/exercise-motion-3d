@@ -1,7 +1,7 @@
-import { BufferAttribute, MathUtils } from 'three'
+import { BufferAttribute, MathUtils, Vector3 } from 'three'
 import type { Segment, Side, Vec3 } from '../rig/types'
 import { belly, ellipsoid, roundCone, smoothMin, surfaceNets } from './sdf'
-import type { Box, Field, Shape } from './sdf'
+import type { Box, Field, Shape, Surface } from './sdf'
 
 export const MUSCLES = [
   'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'traps', 'lats', 'lowerBack',
@@ -23,12 +23,18 @@ export type BodyPart = {
   position: BufferAttribute
   normal: BufferAttribute
   index: BufferAttribute
-  /** ลำดับใน `MUSCLES` ของกล้ามเนื้อที่ใกล้จุดนั้นที่สุด มีความหมายเมื่อ `weight` มากกว่า 0 */
+  /** ลำดับใน `MUSCLES` ของกล้ามเนื้อที่ใกล้จุดนั้นที่สุด */
   muscle: Uint8Array
-  /** จุดนั้นเป็นกล้ามเนื้อแค่ไหน 1 คือกลางมัด 0 คือผิวส่วนอื่นหรือร่องระหว่างมัด */
-  weight: Float32Array
+  /** มัดที่ใกล้รองลงมา เท่ากับ `muscle` เมื่อชิ้นนั้นมีมัดเดียว */
+  beside: Uint8Array
+  /** ระยะตามผิวถึงขอบของ `muscle` (เมตร) บวกคืออยู่ในมัด ลบคือเป็นผิวส่วนอื่น */
+  edge: Float32Array
+  /** ระยะตามผิวถึงแนวแบ่งกับ `beside` (เมตร) */
+  gap: Float32Array
   /** ชิ้นที่พับได้รอบ `pivot` ใช้กับนิ้วมือ */
   hinge?: Hinge
+  /** ชิ้นที่หมุนครึ่งทางระหว่างท่อนนี้กับท่อนของตัวเองรอบข้อต่อต้นท่อน ใช้เชื่อมก้นกับต้นขา */
+  halfwayTo?: Segment
 }
 
 /** มุมเป็นองศารอบแกน X, Y, Z ของชิ้นแม่ `fist` กำสนิท ส่วน `hold` เหลือช่องให้ด้ามจับ */
@@ -57,6 +63,7 @@ type PartSpec = {
   /** ตัดผิวใต้ระดับนี้ให้เรียบ ใช้กับฝ่าเท้า */
   floor?: number
   hinge?: Hinge
+  halfwayTo?: Segment
 }
 
 // ---------- สัดส่วนร่างกาย ----------
@@ -67,8 +74,29 @@ const WAIST: Vec3 = [0.122, 0.07, 0.09]
 const RIBS: Vec3 = [0.135, 0.075, 0.098]
 const NECK = 0.06
 const SKULL = 0.056
+/** หัวต้นขาเล็กกว่านี้เล็กน้อย เพราะการหลอมกับแท่งขาทำให้พองขึ้น ถ้าพองพ้นสะโพกจะเห็นรอยต่อ */
 const HIP = 0.083
 const KNEE = 0.053
+/**
+ * ก้อนก้นเป็นทรงที่หมุนรอบแกน X ของสะโพก (`hipX`) เฉพาะช่วงมุม `from` ถึง `to` แล้วยุบหายที่ปลาย
+ * มุมเป็นองศาจากด้านหลัง บวกคือขึ้นด้านบน เมื่องอสะโพก ก้อนบนสะโพก ต้นขา และชิ้นที่หมุนครึ่งทาง
+ * จึงซ้อนกันสนิททั้งผิวและขอบสี ไม่ว่าจะงอเท่าไร
+ */
+function glute(hipX: number, from: number, to: number): Shape {
+  const round = ellipsoid([hipX, 0, 0], [0.0815, 0.106, 0.106])
+  const middle = MathUtils.degToRad((from + to) / 2)
+  const half = MathUtils.degToRad((to - from) / 2)
+  return {
+    ...round,
+    distance: (x, y, z) => {
+      const away = Math.abs(Math.atan2(y, -z) - middle)
+      const past = Math.max(0, Math.min(away, 2 * Math.PI - away) - half)
+      // ใกล้แกนหมุนมุมเปลี่ยนเร็ว จึงลดผลลงตามระยะจากแกน ผิวด้านข้างสะโพกจะได้เรียบ
+      const fromAxis = (y * y + z * z) / 0.106 ** 2
+      return round.distance(x, y, z) + 0.05 * past * past * fromAxis
+    },
+  }
+}
 const ANKLE = 0.036
 const SHOULDER = 0.053
 const ELBOW = 0.037
@@ -85,7 +113,7 @@ const torso: PartSpec[] = [
       ellipsoid([0, -0.035, 0.005], [0.06, 0.06, 0.07]),
     ],
     muscles: [
-      ['glutes', ellipsoid([0.068, -0.01, -0.046], [0.071, 0.088, 0.066])],
+      ['glutes', ellipsoid([0.055, -0.01, -0.04], [0.055, 0.085, 0.064]), glute(0.095, -75, 25)],
       ['abs', belly([0.03, 0.17, 0.082], [0.012, -0.02, 0.09], 0.034, 0.018)],
       ['obliques', belly([0.108, 0.16, 0.02], [0.105, 0.03, 0.045], 0.032, 0.036)],
       ['lowerBack', belly([0.034, 0.2, -0.074], [0.022, 0.055, -0.078], 0.027, 0.02)],
@@ -237,8 +265,8 @@ const leg: PartSpec[] = [
   {
     name: 'thigh', segment: 'thigh', cell: 0.01, blend: 0.04, groove: 0.014,
     base: [
-      ellipsoid([0, 0, 0], [HIP, HIP, HIP]),
-      roundCone([0.004, 0, 0], [0, -0.42, 0], 0.08, 0.047),
+      ellipsoid([0, 0, 0], [HIP - 0.012, HIP - 0.012, HIP - 0.012]),
+      roundCone([0.004, 0, 0], [0, -0.42, 0], 0.071, 0.047),
       roundCone([-0.022, -0.03, -0.004], [-0.008, -0.27, 0], 0.056, 0.04),
       ellipsoid([0, -0.42, 0], [KNEE, KNEE, KNEE]),
     ],
@@ -250,8 +278,14 @@ const leg: PartSpec[] = [
       ['hamstrings',
         belly([0.022, -0.05, -0.034], [0.026, -0.41, -0.022], 0.038, 0.045),
         belly([-0.016, -0.05, -0.034], [-0.022, -0.41, -0.022], 0.036, 0.045)],
-      ['glutes', ellipsoid([0.012, -0.015, -0.042], [0.068, 0.08, 0.056])],
+      ['glutes', glute(0, -25, 85)],
     ],
+  },
+  {
+    // ก้อนก้นช่วงกลาง ปิดร่องระหว่างก้อนบนสะโพกกับบนต้นขาเมื่องอสะโพก
+    name: 'glute', segment: 'thigh', cell: 0.009, blend: 0.04, groove: 0.014, halfwayTo: 'pelvis',
+    base: [ellipsoid([0, 0, 0], [HIP, HIP, HIP])],
+    muscles: [['glutes', glute(0, -60, 60)]],
   },
   {
     name: 'shin', segment: 'shin', cell: 0.009, blend: 0.03, groove: 0.014,
@@ -317,46 +351,69 @@ function boundsOf({ base, blend, details = [], muscles = [], floor, symmetric }:
   return { min, max }
 }
 
-/** หาว่าแต่ละจุดบนผิวเป็นของกล้ามเนื้อใด และอยู่ลึกในมัดแค่ไหน */
-function paintMuscles({ base, muscles = [], symmetric }: PartSpec, positions: Float32Array) {
+/** ครึ่งความกว้างของแถบไล่สีที่ขอบกล้ามเนื้อ (เมตร) สีไล่ต่อพิกเซลจากระยะ `edge` และ `gap` */
+export const FADE = 0.005
+/** ไกลจากขอบเกินนี้ไม่ต้องรู้ระยะแม่น */
+const DEEP = 0.03
+
+/** หาว่าแต่ละจุดบนผิวเป็นของกล้ามเนื้อใด และอยู่ห่างขอบมัดแค่ไหน */
+function mapMuscles({ base, muscles = [], symmetric }: PartSpec, { positions, normals }: Surface) {
   const count = positions.length / 3
   const muscle = new Uint8Array(count)
-  const weight = new Float32Array(count)
-  if (muscles.length === 0) return { muscle, weight }
+  const beside = new Uint8Array(count)
+  const edge = new Float32Array(count).fill(-DEEP)
+  const gap = new Float32Array(count).fill(DEEP)
+  if (muscles.length === 0) return { muscle, beside, edge, gap }
+
+  const nearest = (shapes: Shape[], p: Vector3) => {
+    const x = symmetric ? Math.abs(p.x) : p.x
+    let distance = Infinity
+    for (const shape of shapes) distance = Math.min(distance, shape.distance(x, p.y, p.z))
+    return distance
+  }
+  const layers = muscles.map(([, ...shapes]) => shapes)
+  const point = new Vector3()
+  const normal = new Vector3()
+  const along = [new Vector3(), new Vector3()]
+  const near = [new Vector3(), new Vector3()]
+  const step = 0.002
 
   for (let i = 0; i < count; i++) {
-    const [px, y, z] = positions.subarray(i * 3, i * 3 + 3)
-    const x = symmetric ? Math.abs(px) : px
-    const nearest = (shapes: Shape[]) => Math.min(...shapes.map((s) => s.distance(x, y, z)))
-    let best = Infinity
-    let second = Infinity
-    for (const [name, ...shapes] of muscles) {
-      const distance = nearest(shapes)
-      if (distance < best) {
-        second = best
-        best = distance
-        muscle[i] = MUSCLES.indexOf(name)
-      } else second = Math.min(second, distance)
+    point.fromArray(positions, i * 3)
+    normal.fromArray(normals, i * 3)
+    const distances = layers.map((shapes) => nearest(shapes, point))
+    const [first, second = first] = distances.map((_, k) => k).sort((a, b) => distances[a] - distances[b])
+    muscle[i] = MUSCLES.indexOf(muscles[first][0])
+    beside[i] = MUSCLES.indexOf(muscles[second][0])
+
+    // ค่าต่างของระยะไม่ใช่ระยะบนผิว จึงหารด้วยอัตราที่ค่านั้นเปลี่ยนไปตามผิว
+    along[0].set(normal.y, normal.z, normal.x).cross(normal).normalize()
+    along[1].crossVectors(normal, along[0])
+    near.forEach((p, k) => p.copy(point).addScaledVector(along[k], step))
+    const own = near.map((p) => nearest(layers[first], p))
+    const alongSurface = (other: Shape[]) => {
+      const here = nearest(other, point) - distances[first]
+      const slope = Math.hypot(...near.map((p, k) => (nearest(other, p) - own[k] - here) / step))
+      return MathUtils.clamp(here / Math.max(slope, 0.3), -DEEP, DEEP)
     }
-    // ขอบจางเข้าหาผิวปกติ และเว้นร่องบาง ๆ ระหว่างมัดที่ติดกัน
-    weight[i] = Math.min(
-      MathUtils.smoothstep(nearest(base) - best, -0.008, 0.005),
-      MathUtils.smoothstep(second - best, 0, 0.012),
-    )
+    edge[i] = alongSurface(base)
+    if (second !== first) gap[i] = alongSurface(layers[second])
   }
-  return { muscle, weight }
+  return { muscle, beside, edge, gap }
 }
 
 function buildPart(spec: PartSpec): BodyPart {
-  const { positions, normals, index } = surfaceNets(shapeField(spec), boundsOf(spec), spec.cell)
+  const surface = surfaceNets(shapeField(spec), boundsOf(spec), spec.cell)
+  const { positions, normals, index } = surface
   return {
     name: spec.name,
     segment: spec.segment,
     position: new BufferAttribute(positions, 3),
     normal: new BufferAttribute(normals, 3),
     index: new BufferAttribute(index, 1),
-    ...paintMuscles(spec, positions),
+    ...mapMuscles(spec, surface),
     hinge: spec.hinge,
+    halfwayTo: spec.halfwayTo,
   }
 }
 
