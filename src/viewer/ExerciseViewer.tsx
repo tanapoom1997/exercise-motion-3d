@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pause, Play, RotateCcw, StepBack, StepForward, Wind } from 'lucide-react'
+import { LoaderCircle, Pause, Play, RotateCcw, StepBack, StepForward, Wind } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { CameraView, Exercise, Phase } from '../exercises/types'
+import { loadBody } from '../figure/anatomy'
+import type { Body } from '../figure/anatomy'
 import { Stage } from './Stage'
 
 const SPEEDS = [0.25, 0.5, 1, 1.5]
@@ -15,6 +17,18 @@ const choice = 'h-10 px-3! tabular-nums data-[state=on]:bg-primary data-[state=o
 /** เฟรมที่ห่างกันเกินนี้คือแท็บถูกพักหรือเครื่องค้าง ให้เดินต่อโดยไม่กระโดด */
 const LONGEST_FRAME = 0.1
 
+/** สาเหตุที่ยังไม่เห็นตัวละคร และวิธีแก้ที่ผู้ใช้ทำเองได้ */
+const PROBLEMS = {
+  graphics: {
+    title: 'อุปกรณ์นี้แสดงภาพ 3D ไม่ได้',
+    advice: 'ลองปิดแท็บอื่นที่ใช้กราฟิกหนัก หรืออัปเดตเบราว์เซอร์ แล้วกดลองใหม่',
+  },
+  download: {
+    title: 'โหลดตัวละครไม่สำเร็จ',
+    advice: 'ตรวจการเชื่อมต่ออินเทอร์เน็ต แล้วกดลองใหม่',
+  },
+}
+
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** ตัวละคร 3D ทำท่าวนซ้ำพร้อมปุ่มควบคุม */
@@ -22,7 +36,9 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
   const { phases, duration } = exercise
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
-  const [failed, setFailed] = useState(false)
+  const [body, setBody] = useState<Body>()
+  const [problem, setProblem] = useState<keyof typeof PROBLEMS>()
+  const ready = body !== undefined && !problem
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const [speed, setSpeed] = useState(1)
   const [time, setTime] = useState(0)
@@ -36,19 +52,32 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
     setCamera({ view: exercise.view })
   }
 
+  useEffect(() => {
+    if (body || problem) return
+    let left = false
+    loadBody().then(
+      (loaded) => { if (!left) setBody(loaded) },
+      (error: unknown) => {
+        console.error(error)
+        if (!left) setProblem('download')
+      },
+    )
+    return () => { left = true }
+  }, [body, problem])
+
   // สร้าง canvas ใหม่ทุกครั้ง เพราะ canvas ที่ context หลุดหรือคืนไปแล้วใช้ต่อไม่ได้
   useEffect(() => {
-    if (failed) return
+    if (!body || problem) return
     const canvas = document.createElement('canvas')
     canvas.className = 'absolute inset-0 size-full cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2'
     canvas.tabIndex = 0
     canvas.setAttribute('role', 'img')
     let made: Stage
     try {
-      made = new Stage(canvas, () => setFailed(true))
+      made = new Stage(canvas, body, () => setProblem('graphics'))
     } catch (error) {
       console.error(error)
-      setFailed(true)
+      setProblem('graphics')
       return
     }
     host.current!.append(canvas)
@@ -62,19 +91,19 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
       canvas.remove()
       stage.current = null
     }
-  }, [failed])
+  }, [body, problem])
 
   // ลำดับสำคัญ: ตั้งท่าก่อน แล้วจึงจัดกล้องให้พอดีกับท่านั้น
   useEffect(() => {
     stage.current?.setExercise(exercise)
     host.current?.querySelector('canvas')?.setAttribute(
       'aria-label', `ตัวละคร 3D ทำท่า${exercise.nameTh} ลากหรือกดลูกศรเพื่อหมุน กดบวกหรือลบเพื่อซูม`)
-  }, [exercise, failed])
-  useEffect(() => stage.current?.setView(camera.view), [camera, failed])
-  useEffect(() => stage.current?.setTime(time), [time, failed])
+  }, [exercise, ready])
+  useEffect(() => stage.current?.setView(camera.view), [camera, ready])
+  useEffect(() => stage.current?.setTime(time), [time, ready])
 
   useEffect(() => {
-    if (!playing || failed) return
+    if (!playing || !ready) return
     let last: number | undefined
     const tick = (now: number) => {
       const elapsed = Math.min((now - (last ?? now)) / 1000, LONGEST_FRAME)
@@ -84,7 +113,7 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
     }
     let frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, failed, speed, duration])
+  }, [playing, ready, speed, duration])
 
   const seek = (t: number) => {
     setPlaying(false)
@@ -98,13 +127,11 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
   return (
     <section aria-label={`ภาพเคลื่อนไหวท่า${exercise.nameTh}`} className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="relative flex min-h-80 flex-1 flex-col overflow-hidden rounded-2xl bg-(--stage)">
-        {failed ? (
+        {problem ? (
           <div role="alert" className="m-auto grid justify-items-center gap-3 p-6 text-center">
-            <p className="text-lg font-medium">อุปกรณ์นี้แสดงภาพ 3D ไม่ได้</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              ลองปิดแท็บอื่นที่ใช้กราฟิกหนัก หรืออัปเดตเบราว์เซอร์ แล้วกดลองใหม่
-            </p>
-            <Button className="mt-2 h-11 px-5" onClick={() => setFailed(false)}>
+            <p className="text-lg font-medium">{PROBLEMS[problem].title}</p>
+            <p className="max-w-sm text-sm text-muted-foreground">{PROBLEMS[problem].advice}</p>
+            <Button className="mt-2 h-11 px-5" onClick={() => setProblem(undefined)}>
               <RotateCcw aria-hidden /> ลองใหม่
             </Button>
           </div>
@@ -130,10 +157,16 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
             </ToggleGroup>
           </div>
         )}
-        <div ref={host} className={failed ? 'hidden' : 'relative min-h-0 flex-1'} />
+        <div ref={host} className={problem ? 'hidden' : 'relative min-h-0 flex-1'}>
+          {!ready && (
+            <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground">
+              <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> กำลังโหลดตัวละคร
+            </p>
+          )}
+        </div>
       </div>
 
-      {!failed && (
+      {!problem && (
         <div className="flex flex-col gap-3">
           <Timeline phases={phases} time={time} label={phase.label} onSeek={seek} />
           <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 sm:justify-between">

@@ -1,7 +1,12 @@
 import { CylinderGeometry } from 'three'
 import type { BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { HANDLE_RADIUS } from './body'
+import type { Vec3 } from '../rig/types'
+
+/** กลางด้ามจับในพิกัดของมือซ้าย มือขวากลับด้านตามแกน X */
+export const GRIP: Vec3 = [-0.027, -0.092, 0]
+/** รัศมีด้ามดัมเบลและบาร์เบล (เมตร) */
+export const HANDLE_RADIUS = 0.0135
 
 export type PropKind = 'none' | 'dumbbells' | 'barbell'
 

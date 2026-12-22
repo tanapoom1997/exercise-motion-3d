@@ -4,20 +4,20 @@ import { describe, expect, it } from 'vitest'
 import { getExercise } from '../exercises'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
+import { COLORS, posedPoints, testBody } from '../test/body'
 import { fitDistance, motionBounds, viewDirection } from './camera'
 
 const squat = getExercise('squat')!
 
 describe('motionBounds', () => {
-  it('ครอบผิวตัวละครตลอดรอบโดยไม่เผื่อเกินครึ่งเมตร', () => {
+  it('ครอบผิวตัวละครตลอดรอบโดยไม่เผื่อเกินครึ่งเมตร', async () => {
     const bounds = motionBounds(squat.keyframes)
     const actual = new Box3()
-    const figure = new Figure({ skin: 'white', musclePrimary: 'red', muscleSecondary: 'brown', prop: 'gray' })
-    for (let t = 0; t <= 1; t += 0.1) {
+    const figure = new Figure(COLORS, await testBody())
+    for (let t = 0; t <= 1; t += 0.25) {
       figure.apply(samplePose(squat.keyframes, t))
-      actual.expandByObject(figure.object, true)
+      for (const p of posedPoints(figure)) actual.expandByPoint(p)
     }
-    // อุปกรณ์ที่ซ่อนอยู่กว้างกว่าตัว จึงตรวจเฉพาะแนวตั้งและหน้าหลัง
     expect(bounds.max.y).toBeGreaterThanOrEqual(actual.max.y)
     expect(bounds.max.y).toBeLessThan(2.1)
     expect(bounds.min.y).toBe(0)

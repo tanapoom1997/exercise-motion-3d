@@ -5,8 +5,10 @@ import { Figure } from '../figure/Figure'
 import { JOINTS, SIDES } from '../rig/skeleton'
 import { samplePose } from '../rig/solve'
 import type { SolvedPose } from '../rig/types'
+import { COLORS, testBody } from '../test/body'
 import { exercises, getExercise } from './index'
 
+const body = await testBody()
 /** จำนวนช่วงเวลาที่ตรวจต่อรอบ */
 const STEPS = 120
 const TIMES = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS)
@@ -23,7 +25,7 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
 
 describe.each(exercises.map((e) => [e.nameEn, e] as const))('%s', (_, exercise) => {
   const solved = TIMES.map((t) => samplePose(exercise.keyframes, t))
-  const figure = new Figure({ skin: 'white', musclePrimary: 'red', muscleSecondary: 'brown', prop: 'gray' })
+  const figure = new Figure(COLORS, body)
   figure.setProp(exercise.equipment)
 
   it('keyframe เริ่มที่ 0 จบที่ 1 เรียงเวลา และวนรอบสนิท', () => {

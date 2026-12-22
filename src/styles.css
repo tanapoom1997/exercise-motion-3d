@@ -87,10 +87,13 @@
     --background: #121416;
     /* สีของฉาก 3D ต้องเป็น #rrggbb เพราะ three อ่าน oklch() ไม่ได้ */
     --stage: #15181b;
-    --figure-skin: #c9cac7;
+    --figure-muscle: #86584f;
+    --figure-tendon: #d9cdbf;
+    --figure-bone: #d8ccb0;
+    --figure-eye: #2b211d;
     --figure-prop: #59626b;
     --muscle-primary: #f2542d;
-    --muscle-secondary: #a8604c;
+    --muscle-secondary: #c2603c;
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
     --card-foreground: oklch(0.985 0 0);

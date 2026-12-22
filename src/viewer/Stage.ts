@@ -4,14 +4,15 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { CameraView, Exercise } from '../exercises/types'
+import type { Body } from '../figure/anatomy'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
 import type { Keyframe } from '../rig/types'
 import { fitDistance, motionBounds, viewDirection } from './camera'
 
 const FOV = 28
-/** ใกล้กว่านี้จะเห็นแค่บางส่วนของตัว และเห็นความหยาบของผิวกับขอบสี */
-const NEAREST = 2
+/** ใกล้พอดูกล้ามเนื้อทีละมัด แต่ไม่ทะลุเข้าในตัว */
+const NEAREST = 1.2
 const FLOOR_RADIUS = 1.9
 const KEY_TURN = Math.PI / 18
 const KEY_ZOOM = 0.9
@@ -61,7 +62,7 @@ export class Stage {
   #frame = 0
   #disposed = false
 
-  constructor(canvas: HTMLCanvasElement, onContextLost: () => void) {
+  constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void) {
     this.#canvas = canvas
     this.#onContextLost = onContextLost
     this.#renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -71,11 +72,14 @@ export class Stage {
     const prop = new Color(themeColor('--figure-prop'))
     this.#scene.background = backdrop
     this.#figure = new Figure({
-      skin: themeColor('--figure-skin'),
+      muscle: themeColor('--figure-muscle'),
+      tendon: themeColor('--figure-tendon'),
+      bone: themeColor('--figure-bone'),
+      eye: themeColor('--figure-eye'),
       musclePrimary: themeColor('--muscle-primary'),
       muscleSecondary: themeColor('--muscle-secondary'),
       prop,
-    })
+    }, body)
     this.#figure.object.traverse((o) => { o.castShadow = o.receiveShadow = o instanceof Mesh })
     this.#floor = createFloor(prop)
     this.#scene.add(this.#figure.object, this.#floor)

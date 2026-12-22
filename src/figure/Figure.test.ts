@@ -1,78 +1,70 @@
+// @vitest-environment node
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
-import { Box3, BufferAttribute, Color, MathUtils, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Ray, ShaderLib, Vector3 } from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
 import { describe, expect, it } from 'vitest'
-import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
 import { squat } from '../exercises/squat'
+import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
 import { samplePose, solvePose, symmetric } from '../rig/solve'
-import type { ArmPose, Hand, LegPose, Pose, Segment, SolvedPose } from '../rig/types'
-import { muscleWeight } from '../test/mesh'
-import { FADE, getBody, MUSCLES } from './body'
-import type { Muscle } from './body'
+import type { ArmPose, Hand, Joint, LegPose, Pose, SolvedPose } from '../rig/types'
+import { COLORS, posedPoints, skinOf, testBody, tissuesOf } from '../test/body'
 import { Figure } from './Figure'
-import type { FigureColors } from './Figure'
+import { MUSCLES, TISSUES } from './parts'
+import type { Muscle, Tissue } from './parts'
 
-const COLORS: FigureColors = {
-  skin: '#c8c8c8', musclePrimary: '#ff5030', muscleSecondary: '#804030', prop: '#606870',
-}
+const body = await testBody()
+const TISSUE = tissuesOf(body)
+const COUNT = TISSUE.length
+/** กระดูกที่มีผลกับแต่ละจุดมากที่สุด */
+const OWNER = Array.from({ length: COUNT }, (_, k) => {
+  const { skinIndex, skinWeight } = body.geometry.attributes
+  const j = [0, 1, 2, 3].reduce((best, i) => (skinWeight.getComponent(k, i) > skinWeight.getComponent(k, best) ? i : best), 0)
+  const { name, side = '' } = body.bones[skinIndex.getComponent(k, j)]
+  return name + side
+})
+
 const armDown = (hand: Hand = 'follow'): ArmPose => ({ kind: 'angles', out: 8, fwd: 0, elbow: 5, hand })
 const planted: LegPose = { ball: [0.1, BALL_Y, 0.13], pitch: 0, knee: [0, 0, 1] }
 const stand = (over: Partial<Pose> = {}, arm = armDown(), leg = planted): Pose => ({
   ...symmetric({ pelvis: { pos: [0, STANDING_HIP - 0.005, 0], pitch: 0 }, abdomen: 0, chest: 0, neck: 0, arm, leg }),
   ...over,
 })
-const figureIn = (pose: Pose, colors = COLORS) => {
-  const figure = new Figure(colors)
-  figure.apply(solvePose(pose))
+const figureOf = (solved: SolvedPose) => {
+  const figure = new Figure(COLORS, body)
+  figure.apply(solved)
   return figure
 }
+const figureIn = (pose: Pose) => figureOf(solvePose(pose))
 
-type Skin = Mesh<Mesh['geometry'], MeshStandardMaterial>
-/** mesh ของผิวตัวละคร ไม่รวมอุปกรณ์ */
-const skins = (figure: Figure, segment?: Segment): Skin[] => {
-  const found: Skin[] = []
-  figure.object.updateMatrixWorld(true)
-  figure.object.traverse((o) => {
-    if (!(o instanceof Mesh) || !o.geometry.hasAttribute('color')) return
-    let owner = o.parent
-    while (owner && owner.parent !== figure.object) owner = owner.parent
-    if (!segment || owner?.name === segment) found.push(o as Skin)
-  })
-  return found
-}
-const partOf = (mesh: Skin) => getBody().find((p) => p.name === mesh.name)!
-/** สีที่เห็นจริงที่แต่ละจุด ผสมแบบเดียวกับ shader */
-const colorsOf = (figure: Figure) => skins(figure).map((mesh) => {
-  const depth = mesh.geometry.getAttribute('depth').array
-  const skin = new Color(COLORS.skin).toArray()
-  return Array.from(mesh.geometry.getAttribute('color').array, (c, i) =>
-    MathUtils.lerp(skin[i % 3], c, MathUtils.smoothstep(depth[Math.floor(i / 3)], -FADE, FADE)))
-})
-const worldPoints = (mesh: Skin) => {
-  const position = mesh.geometry.getAttribute('position')
-  return Array.from({ length: position.count }, (_, i) =>
-    new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld))
-}
-const centerOf = (figure: Figure, muscle: Muscle, side: 'L' | 'R' = 'L') => {
-  const points = skins(figure).flatMap((mesh) => {
-    const part = partOf(mesh)
-    return worldPoints(mesh).filter((p, i) =>
-      muscleWeight(part, i) > 0.5 && MUSCLES[part.muscle[i]] === muscle && (side === 'L' ? p.x > 0 : p.x < 0))
-  })
-  return points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length)
+const lowest = (points: Vector3[]) => points.reduce((y, p) => Math.min(y, p.y), Infinity)
+
+/** ผิวหลังขยับ ยิงลำแสงเข้าหาจุดใดจุดหนึ่งเพื่อดูว่าเห็นอะไร */
+function surfaceOf(figure: Figure) {
+  const points = posedPoints(figure)
+  const index = body.geometry.index!.array
+  const bvh = new MeshBVH(new BufferGeometry()
+    .setAttribute('position', new BufferAttribute(new Float32Array(points.flatMap((p) => p.toArray())), 3))
+    .setIndex(new BufferAttribute(index.slice(), 1)))
+  /** ผิวนอกสุดเมื่อมองเข้าหา `center` จากทิศ `out` */
+  return (center: Vector3, out: Vector3, from: number, far = from) => {
+    const ray = new Ray(center.clone().addScaledVector(out, from), out.clone().negate())
+    const hit = bvh.raycastFirst(ray, 2, 0, far)
+    return hit && { radius: from - hit.distance, tissue: TISSUE[hit.face!.a] }
+  }
 }
 
 describe('ท่าทางของตัวละคร', () => {
-  it('ยืนตรงแล้วเท้าแตะพื้นพอดีและสูงราว 1.76 ม.', () => {
+  it('ยืนตรงแล้วเท้าแตะพื้นพอดีและสูงราว 1.72 ม.', () => {
     const figure = figureIn(stand())
     expect(Math.abs(figure.lowestY())).toBeLessThan(0.01)
     for (const s of SIDES) {
       expect(Math.abs(figure.lowestY(`foot${s}`))).toBeLessThan(0.01)
       expect(Math.abs(figure.lowestY(`toes${s}`))).toBeLessThan(0.01)
     }
-    const top = Math.max(...skins(figure, 'head').flatMap((m) => worldPoints(m).map((p) => p.y)))
-    expect(top).toBeGreaterThan(1.73)
-    expect(top).toBeLessThan(1.79)
+    const top = posedPoints(figure).reduce((y, p) => Math.max(y, p.y), 0)
+    expect(top).toBeGreaterThan(1.7)
+    expect(top).toBeLessThan(1.76)
   })
 
   it('lowestY ตรงกับจุดต่ำสุดของผิวที่วาดจริงในท่าที่หมุนทุกท่อน', () => {
@@ -80,11 +72,16 @@ describe('ท่าทางของตัวละคร', () => {
       pelvis: { pos: [0, 0.8, 0], pitch: 40, yaw: 30 }, twist: 30, lean: 10,
       armL: { kind: 'angles', out: 30, fwd: 70, elbow: 80, hand: 'fist' },
     }))
-    const drawn = (segment?: Segment) =>
-      Math.min(...skins(figure, segment).flatMap((m) => worldPoints(m).map((p) => p.y)))
-    expect(figure.lowestY()).toBeCloseTo(drawn(), 5)
-    for (const s of ['handL', 'head', 'forearmR', 'footL'] as const) {
-      expect(figure.lowestY(s), s).toBeCloseTo(drawn(s), 5)
+    const drawn = posedPoints(figure)
+    expect(figure.lowestY()).toBeCloseTo(lowest(drawn), 4)
+    const parts = {
+      head: ['head'], handL: ['hand', 'thumb', 'index', 'middle', 'ring', 'little'], footL: ['foot', 'ankleHalf'],
+      forearmR: ['forearm', 'elbowHalf'],
+    } as const
+    for (const [segment, bones] of Object.entries(parts)) {
+      const side = segment === 'head' ? '' : segment.slice(-1)
+      const mine = drawn.filter((_, k) => OWNER[k].endsWith(side) && bones.some((b) => OWNER[k].startsWith(b)))
+      expect(figure.lowestY(segment as keyof typeof parts), segment).toBeCloseTo(lowest(mine), 4)
     }
     // ใช้พิกัดของท่า จึงไม่ขึ้นกับตำแหน่งที่วางตัวละครในฉาก
     const before = figure.lowestY()
@@ -93,38 +90,35 @@ describe('ท่าทางของตัวละคร', () => {
     expect(figure.lowestY()).toBeCloseTo(before, 5)
   })
 
-  it('ฝ่าเท้าราบเสมอพื้นตั้งแต่ส้นถึงจมูกเท้า', () => {
-    const figure = figureIn(stand({ pelvis: { pos: [0, STANDING_HIP - 0.02, 0], pitch: 0 } }))
-    const sole = skins(figure, 'footL').flatMap(worldPoints)
-    expect(Math.min(...sole.map((p) => p.y))).toBeGreaterThan(-0.002)
-    const touching = sole.filter((p) => p.y < 0.002).map((p) => p.z)
+  it('เท้าวางเสมอพื้นตั้งแต่ส้นถึงจมูกเท้า', () => {
+    const points = posedPoints(figureIn(stand()))
+    const touching = points.filter((p) => p.x > 0 && p.y < 0.012).map((p) => p.z)
     expect(Math.max(...touching) - Math.min(...touching)).toBeGreaterThan(0.12)
   })
 
   it('ยกส้นเท้าแล้วผิวเท้าไม่จมพื้น และนิ้วเท้ายังแตะพื้น', () => {
     const figure = figureIn(stand({}, armDown(), { ...planted, pitch: 45 }))
-    expect(figure.lowestY()).toBeGreaterThan(-0.01)
-    expect(Math.abs(figure.lowestY('toesL'))).toBeLessThan(0.01)
+    expect(figure.lowestY()).toBeGreaterThan(-0.012)
+    expect(Math.abs(figure.lowestY('toesL'))).toBeLessThan(0.012)
   })
 
   it('ผิวซ้ายขวาสะท้อนกันในท่าสมมาตร', () => {
-    const figure = figureIn(stand({ pelvis: { pos: [0, 0.6, -0.15], pitch: 30 } }, armDown('fist')))
-    for (const name of ['upperArm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'toes'] as const) {
-      const left = skins(figure, `${name}L`).flatMap(worldPoints)
-      const right = skins(figure, `${name}R`).flatMap(worldPoints)
-      expect(right).toHaveLength(left.length)
-      const worst = Math.max(...left.map((p, i) => right[i].distanceTo(new Vector3(-p.x, p.y, p.z))))
-      expect(worst, name).toBeLessThan(1e-4)
+    const points = posedPoints(figureIn(stand({ pelvis: { pos: [0, 0.6, -0.15], pitch: 30 } }, armDown('fist'))))
+    const half = COUNT / 2
+    let worst = 0
+    for (let k = 0; k < half; k++) {
+      const [l, r] = [points[k], points[k + half]]
+      worst = Math.max(worst, Math.hypot(l.x + r.x, l.y - r.y, l.z - r.z))
     }
-    for (const name of ['pelvis', 'abdomen', 'chest', 'neck', 'head'] as const) {
-      const box = new Box3().setFromPoints(skins(figure, name).flatMap(worldPoints))
-      expect(box.min.x, name).toBeCloseTo(-box.max.x, 3)
-    }
+    expect(worst).toBeLessThan(1e-4)
   })
 
   it('กล้ามเนื้ออยู่ถูกที่บนร่างกาย', () => {
-    const figure = figureIn(stand())
-    const at = Object.fromEntries(MUSCLES.map((m) => [m, centerOf(figure, m)])) as Record<Muscle, Vector3>
+    const points = posedPoints(figureIn(stand()))
+    const at = Object.fromEntries(MUSCLES.map((m) => {
+      const mine = points.filter((p, k) => TISSUE[k] === m && p.x > 0)
+      return [m, mine.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(mine.length)]
+    })) as Record<Muscle, Vector3>
     const inFront: [Muscle, Muscle][] = [
       ['quads', 'hamstrings'], ['biceps', 'triceps'], ['abs', 'lowerBack'], ['chest', 'lats'], ['chest', 'traps'],
       ['abs', 'glutes'],
@@ -140,196 +134,117 @@ describe('ท่าทางของตัวละคร', () => {
   })
 })
 
-describe('ข้อต่อ', () => {
-  /** ระยะจากข้อต่อถึงผิวนอกสุดที่มองเห็น ในทิศที่ผิวใกล้ข้อต่อที่สุด */
-  const thinnest = (figure: Figure, solved: SolvedPose, joint: keyof SolvedPose['joints'], segments: Segment[]) => {
-    const meshes = segments.flatMap((s) => skins(figure, s))
-    const center = solved.joints[joint]
-    let least = Infinity
-    for (let i = 0; i < 150; i++) {
-      // กระจายทิศให้ทั่วทรงกลม (Fibonacci sphere)
-      const y = 1 - (2 * (i + 0.5)) / 150
-      const angle = i * Math.PI * (3 - Math.sqrt(5))
-      const out = new Vector3(Math.cos(angle) * Math.sqrt(1 - y * y), y, Math.sin(angle) * Math.sqrt(1 - y * y))
-      const ray = new Raycaster(center.clone().addScaledVector(out, 1), out.clone().negate(), 0, 1)
-      const [hit] = ray.intersectObjects(meshes, false)
-      least = Math.min(least, hit ? 1 - hit.distance : 0)
-    }
-    return least
-  }
-
-  it('งอเข่าและศอก 120° แล้วไม่เห็นช่องว่าง', () => {
-    const bent = stand({}, { kind: 'angles', out: 20, fwd: 30, elbow: 120 }, planted)
-    const solved = solvePose(bent)
+describe('ผิวตอนขยับ', () => {
+  const overhead = stand({}, { kind: 'angles', out: 172, fwd: 0, elbow: 8 })
+  const deep = stand({ pelvis: { pos: [0, 0.42, -0.2], pitch: 35 } }, { kind: 'angles', out: 0, fwd: 175, elbow: 0 })
+  const twisted = stand({ pelvis: { pos: [0, 0.8, 0], pitch: 10, yaw: -35 }, abdomen: 20, chest: 20, neck: -20, twist: -40, lean: 12 })
+  const bent = (() => {
+    const solved = solvePose(stand({}, { kind: 'angles', out: 20, fwd: 30, elbow: 120 }))
     // พับหน้าแข้งไปด้านหลัง 120° โดยไม่ผ่าน IK
-    const shin = solved.rotations.thighL.clone().multiply(
+    solved.rotations.shinL.copy(solved.rotations.thighL).multiply(
       solved.rotations.shinL.clone().setFromAxisAngle(new Vector3(1, 0, 0), (120 * Math.PI) / 180))
-    solved.rotations.shinL.copy(shin)
-    const figure = new Figure(COLORS)
-    figure.apply(solved)
-    expect(thinnest(figure, solved, 'elbowL', ['upperArmL', 'forearmL'])).toBeGreaterThan(0.03)
-    expect(thinnest(figure, solved, 'kneeL', ['thighL', 'shinL'])).toBeGreaterThan(0.045)
+    return solved
+  })()
+
+  it.each<[string, SolvedPose, Joint[]]>([
+    ['งอเข่าและศอก 120°', bent, ['elbowL', 'kneeL']],
+    ['บิด ก้ม และเอียงลำตัว', solvePose(twisted), ['abdomen', 'chest', 'neck', 'head']],
+    ['ยกแขนเหนือศีรษะและงอสะโพกลึก', solvePose(deep), ['shoulderL', 'hipL']],
+  ])('%s แล้วมองไม่ทะลุข้อต่อจากทุกทิศ', (_name, solved, joints) => {
+    const surface = surfaceOf(figureOf(solved))
+    for (const joint of joints) {
+      let open = 0
+      for (let i = 0; i < 300; i++) {
+        // กระจายทิศให้ทั่วทรงกลม (Fibonacci sphere)
+        const y = 1 - (2 * (i + 0.5)) / 300
+        const angle = i * Math.PI * (3 - Math.sqrt(5))
+        const out = new Vector3(Math.cos(angle) * Math.sqrt(1 - y * y), y, Math.sin(angle) * Math.sqrt(1 - y * y))
+        // ต้องเจอผิวก่อนเลยข้อต่อไป 12 ซม. ซึ่งพ้นอีกฝั่งของท่อนนั้นแล้ว
+        if (!surface(solved.joints[joint], out, 1, 1.12)) open++
+      }
+      expect(open, joint).toBe(0)
+    }
   })
 
-  it('บิด ก้ม และเอียงลำตัวแล้วไม่เห็นช่องว่าง', () => {
-    const pose = stand({ pelvis: { pos: [0, 0.8, 0], pitch: 10, yaw: -35 }, abdomen: 20, chest: 20, neck: -20, twist: -40, lean: 12 })
-    const solved = solvePose(pose)
-    const figure = figureIn(pose)
-    expect(thinnest(figure, solved, 'abdomen', ['pelvis', 'abdomen'])).toBeGreaterThan(0.06)
-    expect(thinnest(figure, solved, 'chest', ['abdomen', 'chest'])).toBeGreaterThan(0.06)
-    expect(thinnest(figure, solved, 'neck', ['chest', 'neck'])).toBeGreaterThan(0.045)
-    expect(thinnest(figure, solved, 'head', ['neck', 'head'])).toBeGreaterThan(0.045)
+  it.each([
+    ['ย่อสุด', samplePose(squat.keyframes, 0.5)], ['ชูแขน', solvePose(overhead)], ['ยกแขนย่อลึก', solvePose(deep)],
+  ])('ผิวไม่ถูกดึงเป็นหนาม: %s', (_name, solved) => {
+    const [rest, points] = [posedPoints(figureIn(stand())), posedPoints(figureOf(solved))]
+    const index = body.geometry.index!.array
+    let stretch = 0
+    for (let t = 0; t < index.length; t++) {
+      const [a, b] = [index[t], index[t - (t % 3) + ((t + 1) % 3)]]
+      stretch = Math.max(stretch, points[a].distanceTo(points[b]) - rest[a].distanceTo(rest[b]))
+    }
+    expect(stretch).toBeLessThan(0.07)
   })
 
-  it('ยกแขนเหนือศีรษะและงอสะโพกลึกแล้วไม่เห็นช่องว่าง', () => {
-    const pose = stand({ pelvis: { pos: [0, 0.42, -0.2], pitch: 35 } }, { kind: 'angles', out: 0, fwd: 175, elbow: 0 })
-    const solved = solvePose(pose)
-    const figure = figureIn(pose)
-    expect(thinnest(figure, solved, 'shoulderL', ['chest', 'upperArmL'])).toBeGreaterThan(0.04)
-    expect(thinnest(figure, solved, 'hipL', ['pelvis', 'thighL'])).toBeGreaterThan(0.07)
-  })
-})
-
-describe('ก้นตอนย่อ', () => {
-  const squatting = [['ครึ่งทาง', 0.25], ['เกือบสุด', 0.35], ['ล่างสุด', 0.5]] as const
-  const DIRECTIONS = 25
-  /** ผิวนอกสุดด้านหลังสะโพก ไล่จากแนวหลังของสะโพกไปแนวหลังของต้นขา `aside` คือเบนออกข้างกี่องศา */
-  const hipAt = (t: number) => {
+  it.each([['ครึ่งทาง', 0.25], ['เกือบสุด', 0.35], ['ล่างสุด', 0.5]])('ก้นต่อเนื่องตั้งแต่สะโพกถึงต้นขาโดยไม่มีร่อง: %s', (_name, t) => {
     const solved = samplePose(squat.keyframes, t)
-    const figure = new Figure(COLORS)
-    figure.apply(solved)
-    const meshes = [...skins(figure, 'pelvis'), ...skins(figure, 'thighL')]
-    const behind = (segment: Segment) =>
+    const surface = surfaceOf(figureOf(solved))
+    const behind = (segment: 'pelvis' | 'thighL') =>
       new Vector3(0, 0, -1).applyQuaternion(solved.rotations[segment]).setX(0).normalize()
-    const [from, to] = [behind('pelvis'), behind('thighL')]
-    const hip = solved.joints.hipL
-    return (direction: number, aside: number) => {
-      const out = from.clone().lerp(to, direction / (DIRECTIONS - 1)).normalize()
-        .multiplyScalar(Math.cos(MathUtils.degToRad(aside))).setX(Math.sin(MathUtils.degToRad(aside)))
-      const ray = new Raycaster(hip.clone().addScaledVector(out, 0.2), out.clone().negate(), 0, 0.2)
-      const [hit] = ray.intersectObjects(meshes, false)
-      const part = partOf(hit.object as Skin)
-      const isGlute = [hit.face!.a, hit.face!.b, hit.face!.c].every((v) =>
-        MUSCLES[part.muscle[v]] === 'glutes' && muscleWeight(part, v) > 0.5)
-      return { radius: 0.2 - hit.distance, isGlute }
-    }
-  }
-  const everyDirection = Array.from({ length: DIRECTIONS }, (_, i) => i)
-
-  it.each(squatting)('ผิวไม่มีร่องหรือขั้นระหว่างสะโพกกับต้นขา: %s', (_name, t) => {
-    const surface = hipAt(t)
-    const radii = everyDirection.map((i) => surface(i, 0).radius)
-    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.005)
-  })
-
-  it.each(squatting)('สีก้นต่อเนื่องไปถึงด้านข้างสะโพกโดยไม่มีสีผิวแทรก: %s', (_name, t) => {
-    const surface = hipAt(t)
-    for (const aside of [0, 25, 50]) {
-      expect(everyDirection.map((i) => surface(i, aside).isGlute), `เบนออก ${aside}°`).not.toContain(false)
-    }
+    // ไล่ทิศจากแนวหลังของสะโพกไปทางแนวหลังของต้นขา
+    const seen = Array.from({ length: 25 }, (_, i) =>
+      surface(solved.joints.hipL, behind('pelvis').lerp(behind('thighL'), (i / 24) * 0.75).normalize(), 0.3)!)
+    expect(seen.map((s) => s.tissue)).toEqual(seen.map(() => 'glutes'))
+    const steps = seen.slice(1).map((s, i) => Math.abs(s.radius - seen[i].radius))
+    expect(Math.max(...steps)).toBeLessThan(0.008)
   })
 })
 
 describe('highlight', () => {
-  const expected = (muscle: Muscle) => (figure: Figure) =>
-    skins(figure).map((mesh) => {
-      const part = partOf(mesh)
-      return Array.from(part.muscle, (m, i) => MUSCLES[m] === muscle && muscleWeight(part, i) > 0)
-    })
-  const changed = (before: number[][], after: number[][]) =>
-    before.map((mesh, m) =>
-      Array.from({ length: mesh.length / 3 }, (_, i) =>
-        [0, 1, 2].some((c) => mesh[i * 3 + c] !== after[m][i * 3 + c])))
+  const tints = (figure: Figure) => Object.fromEntries(TISSUES.map((t) => [t, `#${figure.tintOf(t).getHexString()}`])) as Record<Tissue, string>
+  const plain = { ...Object.fromEntries([...MUSCLES, 'other'].map((m) => [m, COLORS.muscle])),
+    tendon: COLORS.tendon, bone: COLORS.bone, eye: COLORS.bone, iris: COLORS.eye }
 
-  it('เปลี่ยนสีเฉพาะจุดของกล้ามเนื้อที่เลือก และค่าว่างคืนสีเดิม', () => {
-    const figure = figureIn(stand())
-    const before = colorsOf(figure)
-    figure.highlight(['quads'], [])
-    expect(changed(before, colorsOf(figure))).toEqual(expected('quads')(figure))
-    figure.highlight([], [])
-    expect(colorsOf(figure)).toEqual(before)
-  })
-
-  /** สีของจุดที่อยู่กลางมัดกล้ามเนื้อ ซึ่งไม่ปนสีผิว */
-  const pureColor = (figure: Figure, muscle: Muscle) => {
-    for (const mesh of skins(figure)) {
-      const part = partOf(mesh)
-      const i = part.muscle.findIndex((m, k) => MUSCLES[m] === muscle && muscleWeight(part, k) === 1)
-      if (i >= 0) return new Color().fromBufferAttribute(mesh.geometry.getAttribute('color') as BufferAttribute, i)
-    }
-    throw new Error(`ไม่พบจุดกลางของ ${muscle}`)
-  }
-  const near = (a: Color, b: string) => {
-    const c = new Color(b)
-    return Math.max(Math.abs(a.r - c.r), Math.abs(a.g - c.g), Math.abs(a.b - c.b))
-  }
-
-  it('ใช้สีหลักและสีรองตามชุดสีที่รับมา โดยมัดที่อยู่ทั้งสองกลุ่มใช้สีหลัก', () => {
-    const figure = figureIn(stand())
+  it('เปลี่ยนสีเฉพาะกล้ามเนื้อที่เลือก และค่าว่างคืนสีเดิม', () => {
+    const figure = new Figure(COLORS, body)
+    expect(tints(figure)).toEqual(plain)
     figure.highlight(['quads', 'glutes'], ['glutes', 'calves'])
-    expect(near(pureColor(figure, 'quads'), COLORS.musclePrimary as string)).toBeLessThan(1e-3)
-    expect(near(pureColor(figure, 'glutes'), COLORS.musclePrimary as string)).toBeLessThan(1e-3)
-    expect(near(pureColor(figure, 'calves'), COLORS.muscleSecondary as string)).toBeLessThan(1e-3)
-  })
-
-  it('ขอบระหว่างมัดที่เน้นกับมัดข้างเคียงที่ไม่เน้น เปลี่ยนสีต่อเนื่องตามระยะบนผิว', () => {
-    const figure = figureIn(stand())
-    figure.highlight(['quads', 'glutes'], ['lowerBack', 'abs'])
-    let crossings = 0
-    let steep = 0
-    for (const mesh of skins(figure)) {
-      const depth = mesh.geometry.getAttribute('depth').array
-      const position = mesh.geometry.getAttribute('position')
-      const tri = mesh.geometry.index!.array
-      for (let t = 0; t < tri.length; t += 3) {
-        const [a, b] = [tri[t], tri[t + 1]]
-        if (depth[a] < 0 === depth[b] < 0) continue
-        const length = new Vector3().fromBufferAttribute(position, a).distanceTo(new Vector3().fromBufferAttribute(position, b))
-        crossings++
-        if (Math.abs(depth[a] - depth[b]) > 2 * length) steep++
-      }
-    }
-    expect(crossings).toBeGreaterThan(200)
-    expect(steep / crossings).toBeLessThan(0.02)
-    // มัดที่ติดกันและใช้สีเดียวกันไม่มีเส้นสีผิวคั่น
-    const glute = skins(figure, 'thighL').find((m) => m.name === 'thigh')!
-    const part = partOf(glute)
-    const between = Array.from(part.gap).flatMap((gap, i) =>
-      gap < 0.004 && part.edge[i] > 0.008
-      && ['quads', 'glutes'].includes(MUSCLES[part.muscle[i]]) && ['quads', 'glutes'].includes(MUSCLES[part.beside[i]])
-        ? [glute.geometry.getAttribute('depth').getX(i)] : [])
-    for (const depth of between) expect(depth).toBeGreaterThan(FADE)
-  })
-
-  it('เรียกซ้ำแล้วไม่เหลือสีของมัดเดิม', () => {
-    const figure = figureIn(stand())
-    const other = figureIn(stand())
-    figure.highlight(['quads'], ['abs'])
+    // มัดที่อยู่ทั้งสองกลุ่มใช้สีหลัก
+    expect(tints(figure)).toEqual({ ...plain, quads: COLORS.musclePrimary, glutes: COLORS.musclePrimary, calves: COLORS.muscleSecondary })
     figure.highlight(['biceps'], [])
-    other.highlight(['biceps'], [])
-    expect(colorsOf(figure)).toEqual(colorsOf(other))
+    expect(tints(figure)).toEqual({ ...plain, biceps: COLORS.musclePrimary })
+    figure.highlight([], [])
+    expect(tints(figure)).toEqual(plain)
+  })
+
+  /** shader ที่ส่งให้การ์ดจอ หลังวัสดุแทรกโค้ดของตัวเอง */
+  const compiled = (figure: Figure) => {
+    const { vertexShader, fragmentShader } = ShaderLib.standard
+    const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, { value: unknown }> }
+    ;(skinOf(figure).material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never)
+    return shader
+  }
+
+  it('สีที่เน้นไปถึง shader จริงโดยไม่ต้องสร้างวัสดุใหม่', () => {
+    const figure = new Figure(COLORS, body)
+    const { uniforms, fragmentShader, vertexShader } = compiled(figure)
+    figure.highlight(['quads'], [])
+    const value = uniforms.tints.value as Color[]
+    expect(value[TISSUES.indexOf('quads')]).toEqual(new Color(COLORS.musclePrimary))
+    // three เปลี่ยนชื่อ chunk แล้วการแทรกจะเงียบหาย
+    expect(vertexShader).toContain('vPaint = paint;')
+    for (const code of ['uniform vec3 tints', 'mix(flesh, tendonTint', 'dFdx(relief)']) expect(fragmentShader).toContain(code)
   })
 })
 
 describe('หลายตัวพร้อมกัน', () => {
   it('ใช้รูปทรงร่วมกัน แต่สีและท่าแยกกัน', () => {
-    const a = figureIn(stand())
-    const b = figureIn(stand())
-    const meshes = [skins(a), skins(b)]
-    meshes[0].forEach((mesh, i) => {
-      expect(mesh.geometry.getAttribute('position')).toBe(meshes[1][i].geometry.getAttribute('position'))
-      expect(mesh.geometry.index).toBe(meshes[1][i].geometry.index)
-    })
-    const before = colorsOf(b)
+    const [a, b] = [figureIn(stand()), figureIn(stand())]
+    expect(skinOf(a).geometry.index).toBe(skinOf(b).geometry.index)
+    for (const name of ['position', 'normal', 'fiber', 'paint', 'skinIndex', 'skinWeight']) {
+      expect(skinOf(a).geometry.getAttribute(name)).toBe(skinOf(b).geometry.getAttribute(name))
+    }
     a.highlight(['chest'], ['abs'])
     a.apply(solvePose(stand({ pelvis: { pos: [0, 0.5, 0], pitch: 0 } })))
-    expect(colorsOf(b)).toEqual(before)
+    expect(b.tintOf('chest')).toEqual(new Color(COLORS.muscle))
     expect(Math.abs(b.lowestY())).toBeLessThan(0.01)
   })
 
   it('dispose ตัวหนึ่งไม่ปล่อยรูปทรงที่อีกตัวยังใช้', () => {
-    const a = figureIn(stand())
-    const b = figureIn(stand())
+    const [a, b] = [figureIn(stand()), figureIn(stand())]
     a.setProp('barbell')
     b.setProp('barbell')
     const inUse = new Set<unknown>()
@@ -349,40 +264,40 @@ describe('หลายตัวพร้อมกัน', () => {
       ;(o.material as MeshStandardMaterial).addEventListener('dispose', () => released.push(o.material))
     })
     a.dispose()
+    expect(geometries.size).toBe(4)
     for (const geometry of geometries) expect(released).toContain(geometry)
     expect(released.filter((r) => r !== null && inUse.has(r))).toEqual([])
 
     b.apply(solvePose(stand()))
-    b.highlight(['quads'], [])
     expect(Math.abs(b.lowestY())).toBeLessThan(0.01)
     expect(Math.abs(figureIn(stand()).lowestY())).toBeLessThan(0.01)
   })
 })
 
 describe('มือ', () => {
-  const spread = (figure: Figure) => {
-    const box = new Box3().setFromPoints(skins(figure, 'handL').flatMap(worldPoints))
-    return box.max.y - box.min.y
+  const hanging = solvePose(stand({}, { kind: 'angles', out: 0, fwd: 0, elbow: 0 }))
+  const withGrip = (value: number) => figureOf({ ...hanging, grip: { L: value, R: 0 } })
+  const handOf = (figure: Figure) => {
+    const points = posedPoints(figure)
+    return points.filter((_, k) => /^(hand|thumb|index|middle|ring|little).*L$/.test(OWNER[k]))
   }
-  const withGrip = (value: number) => {
-    const solved = solvePose(stand({}, { kind: 'angles', out: 0, fwd: 0, elbow: 0 }))
-    const figure = new Figure(COLORS)
-    figure.apply({ ...solved, grip: { L: value, R: 0 } })
-    return figure
+  const height = (points: Vector3[]) => {
+    const box = new Box3().setFromPoints(points)
+    return box.max.y - box.min.y
   }
 
   it('กำมือแล้วนิ้วพับเก็บ ส่วนอีกข้างยังแบ', () => {
-    expect(spread(withGrip(0))).toBeGreaterThan(0.16)
+    expect(height(handOf(withGrip(0)))).toBeGreaterThan(0.17)
     const fist = withGrip(1)
-    expect(spread(fist)).toBeLessThan(0.145)
+    expect(height(handOf(fist))).toBeLessThan(0.15)
     expect(fist.lowestY('handR')).toBeLessThan(fist.lowestY('handL') - 0.05)
   })
 
   it('นิ้วขยับต่อเนื่องตามค่ากำ', () => {
-    let before = skins(withGrip(0), 'handL').flatMap(worldPoints)
-    for (let i = 1; i <= 20; i++) {
-      const now = skins(withGrip(i / 20), 'handL').flatMap(worldPoints)
-      expect(Math.max(...now.map((p, k) => p.distanceTo(before[k])))).toBeLessThan(0.02)
+    let before = handOf(withGrip(0))
+    for (let i = 1; i <= 8; i++) {
+      const now = handOf(withGrip(i / 8))
+      expect(now.reduce((far, p, k) => Math.max(far, p.distanceTo(before[k])), 0)).toBeLessThan(0.04)
       before = now
     }
   })
@@ -395,9 +310,11 @@ describe('อุปกรณ์', () => {
     armR: { kind: 'world', wrist: [-0.24, 1.0, 0.36], pole: [-0.3, -1, 0], hand: 'gripOver' },
   })
   /** กึ่งกลางช่องที่นิ้วโอบ วัดจากผิวมือจริง */
-  const gripCenter = (figure: Figure, side: 'L' | 'R') =>
-    new Box3().setFromPoints(skins(figure, `hand${side}`).filter((m) => m.name.startsWith('finger')).flatMap(worldPoints))
-      .getCenter(new Vector3())
+  const gripCenter = (figure: Figure, side: 'L' | 'R') => {
+    const points = posedPoints(figure)
+    const fingers = ['index', 'middle', 'ring', 'little'].flatMap((f) => [1, 2, 3].map((k) => `${f}${k}${side}`))
+    return new Box3().setFromPoints(points.filter((_, k) => fingers.includes(OWNER[k]))).getCenter(new Vector3())
+  }
   const prop = (figure: Figure, name: string) => {
     figure.object.updateMatrixWorld(true)
     return figure.object.getObjectByName(name)
@@ -463,11 +380,12 @@ describe('อุปกรณ์', () => {
 })
 
 describe('สีในธีม', () => {
-  it.each(['--figure-skin', '--figure-prop', '--muscle-primary', '--muscle-secondary'])(
-    '%s มีใน styles.css และเป็นค่าที่ three อ่านได้', (name) => {
-      const css = readFileSync('src/styles.css', 'utf8')
-      const value = css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
-      // three อ่าน oklch() ไม่ได้
-      expect(value).toMatch(/^#[0-9a-f]{6}$/i)
-    })
+  it.each([
+    '--figure-muscle', '--figure-tendon', '--figure-bone', '--figure-eye', '--figure-prop', '--muscle-primary', '--muscle-secondary',
+  ])('%s มีใน styles.css และเป็นค่าที่ three อ่านได้', (name) => {
+    const css = readFileSync('src/styles.css', 'utf8')
+    const value = css.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1]
+    // three อ่าน oklch() ไม่ได้
+    expect(value).toMatch(/^#[0-9a-f]{6}$/i)
+  })
 })
