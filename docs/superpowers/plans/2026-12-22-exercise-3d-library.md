@@ -1,0 +1,244 @@
+# คลังท่าออกกำลังกาย 3D Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** เว็บคลังท่าออกกำลังกายส่วนตัว 12 ท่า ที่มีตัวละคร 3D ขยับทำท่าให้ดูรอบตัว พร้อมจำนวนที่แนะนำตามระดับผู้ฝึก ท่าโปรด และชุดฝึก
+
+**Architecture:** ท่าแต่ละท่าเป็นข้อมูล keyframe ล้วน ตัวแก้ท่า (pure function) แปลงเวลาเป็นตำแหน่งข้อต่อโดยใช้ IK เพื่อให้มือและเท้าที่วางพื้นไม่ไถล แล้วตัวละครที่ปั้นด้วยโค้ดนำผลไปแสดง หน้าเว็บ React เรียกตัวแสดงผล 3D ผ่าน component เดียว ข้อมูลผู้ใช้อยู่ใน localStorage
+
+**Tech Stack:** React 19.3, Vite 8.4, TypeScript 7.1, Three.js 0.188, Tailwind CSS 4.3 (`@tailwindcss/vite`), shadcn/ui (CLI 4.24, ฐาน `radix-ui` 1.9), lucide-react 1.95, React Router 8.5, Zustand 5.1, Vitest 5.1, Testing Library 16.3 + jsdom, Anuphan (ฟอนต์ไทย ฝังในเว็บ)
+
+**Spec:** [2026-12-22-exercise-3d-library-design.md](../specs/2026-12-22-exercise-3d-library-design.md)
+
+## Global Constraints
+
+- ข้อความบนหน้าเว็บเป็นภาษาไทยทั้งหมด โดยมีชื่อท่าภาษาอังกฤษกำกับ
+- ใช้ได้ทั้งมือถือ (กว้างต่ำสุด 360px) และคอม ไม่มีการสมัครสมาชิก ไม่มีเซิร์ฟเวอร์
+- ข้อมูลผู้ใช้เก็บใน localStorage key `exercise-library:v1` เท่านั้น
+- เพิ่มท่าใหม่ได้โดยเพิ่มไฟล์ใน `src/exercises/` และลงทะเบียนใน `index.ts` โดยไม่แก้ระบบแสดงผล
+- Dark Theme ธีมเดียว: สีทุกสีมาจากตัวแปรธีมใน `src/styles.css` (ชื่อตาม shadcn เช่น `--background`, `--primary` และเพิ่ม `--muscle-primary`, `--muscle-secondary`, `--stage`) ห้ามใส่ค่าสีตรงใน component เพื่อให้เพิ่มธีมสว่างภายหลังได้
+- เลือกไลบรารีที่ frontend ส่วนใหญ่ใช้ก่อนเขียนเอง (ผู้ใช้ขอ) ยกเว้นตัวละครและท่า 3D
+- ใช้ component จาก shadcn/ui ก่อนเขียนเอง และเพิ่มเฉพาะชิ้นที่ใช้จริง
+- ไม่ใช้ไฟล์โมเดลหรือแอนิเมชันจากภายนอก
+- ไม่ทำ: เครื่องมือจัดท่าเอง บัญชีผู้ใช้ การซิงก์ โหมดจับเวลาฝึก
+- แต่ละ task จบด้วยการรันเทสต์ ส่วนการ commit และ push ทำเมื่อผู้ใช้สั่ง
+- Node 26 LTS ระบุใน `.nvmrc` (`26`) และ `engines.node` เป็น `^22.22.2 || ^24.15.0 || >=26.0.0` ตามที่ jsdom, Vitest และ React Router ต้องการ ใช้ pnpm
+
+## Review Focus
+
+1. localStorage เสีย เต็ม หรือถูกปิด → เว็บยังเปิดดูท่าได้ และบอกเมื่อบันทึกไม่ได้ (Task 6)
+2. เบราว์เซอร์ไม่มี WebGL หรือ context หลุด → เห็นข้อความอธิบาย ยังอ่านขั้นตอนและใช้หน้าคลังได้ (Task 3, 5)
+3. ค้นหาด้วยช่องว่างเกิน ตัวพิมพ์ใหญ่ หรือชื่ออังกฤษ → เจอท่าเดียวกัน (Task 5)
+4. ลิงก์ไปท่าหรือชุดฝึกที่ไม่มีอยู่ → หน้า "ไม่พบ" พร้อมทางกลับ (Task 5, 6)
+5. จำนวนเซ็ต/ครั้งว่าง ติดลบ หรือมากผิดปกติ → ปรับเข้าช่วงที่ใช้ได้ (Task 6)
+
+## โครงสร้างไฟล์
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `src/rig/types.ts`, `skeleton.ts` | ชนิดข้อมูลท่า และสัดส่วนร่างกาย |
+| `src/rig/ik.ts`, `solve.ts` | แปลงท่าเป็นตำแหน่งข้อต่อ และผสมระหว่าง keyframe |
+| `src/figure/sdf.ts`, `body.ts`, `Figure.ts`, `props.ts` | ปั้นร่างกาย ระบายสีกล้ามเนื้อ และอุปกรณ์ |
+| `src/viewer/Stage.ts`, `ExerciseViewer.tsx`, `thumbnails.ts` | ฉาก กล้อง ปุ่มควบคุม และภาพการ์ด |
+| `src/exercises/<id>.ts`, `index.ts`, `search.ts` | ข้อมูล 12 ท่า และการค้นหา/กรอง |
+| `src/store/storage.ts`, `library.ts` | ที่เก็บข้อมูลที่สลับเป็น API ได้ และระดับผู้ฝึก ท่าโปรด ชุดฝึก โน้ต |
+| `src/router.ts`, `src/pages/*.tsx` | เส้นทางและหน้าเว็บ |
+| `src/components/ui/*`, `src/lib/utils.ts`, `src/styles.css` | component ของ shadcn/ui และตัวแปรธีม |
+
+เส้นทางใช้ `createHashRouter` ของ React Router: `#/`, `#/e/:id`, `#/sets`, `#/sets/:id` เพื่อให้วางบนโฮสต์ไฟล์นิ่งที่ไหนก็ได้
+
+---
+
+### Task 1: ตัวแก้ท่า
+
+**Files:**
+- Create: `.nvmrc`, `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `src/main.tsx`, `src/rig/{types,skeleton,ik,solve}.ts`
+- Test: `src/rig/ik.test.ts`, `src/rig/solve.test.ts`
+
+**Interfaces (Produces):**
+
+```ts
+type Vec3 = [number, number, number]          // เมตร, Y ขึ้น, หน้าตัวละครหัน +Z, ซ้ายตัวละครคือ +X
+type Hand = 'follow' | 'flat' | 'gripOver' | 'gripUnder'   // follow = ค่าเริ่มต้น, Over = คว่ำมือ, Under = หงายมือ
+type ArmPose =
+  | { kind: 'world' | 'chest'; wrist: Vec3; pole: Vec3; hand?: Hand }   // pole = ทิศที่ศอกชี้
+  | { kind: 'angles'; out: number; fwd: number; elbow: number; hand?: Hand }   // เทียบกับอก, 0 = แขนห้อยตรง
+type LegPose = { ball: Vec3; pitch: number; yaw?: number; knee: Vec3 }  // ball = จมูกเท้า, pitch + คือยกส้น, knee = ทิศที่เข่าชี้
+type Pose = { pelvis: { pos: Vec3; pitch: number }; abdomen: number; chest: number; neck: number
+              armL: ArmPose; armR: ArmPose; legL: LegPose; legR: LegPose }   // องศา, + คือก้มไปข้างหน้า
+type Keyframe = { t: number; pose: Pose }      // t 0–1
+type Joint = 'pelvis'|'abdomen'|'chest'|'neck'|'head'|`${'shoulder'|'elbow'|'wrist'|'hip'|'knee'|'ankle'|'ball'}${'L'|'R'}`
+type Segment = 'pelvis'|'abdomen'|'chest'|'neck'|'head'|`${'upperArm'|'forearm'|'hand'|'thigh'|'shin'|'foot'|'toes'}${'L'|'R'}`
+type SolvedPose = { joints: Record<Joint, Vector3>; rotations: Record<Segment, Quaternion>; overreach: number }
+
+solveTwoBone(root: Vector3, target: Vector3, pole: Vector3, l1: number, l2: number): { mid: Vector3; end: Vector3; overreach: number }
+solvePose(pose: Pose): SolvedPose
+samplePose(keyframes: Keyframe[], t: number): SolvedPose
+symmetric(half: { arm: ArmPose; leg: LegPose } & Omit<Pose, 'armL'|'armR'|'legL'|'legR'>): Pose
+```
+
+สัดส่วนใน `skeleton.ts` (สูงราว 1.75 ม.): ต้นขา 0.42, แข้ง 0.42, ข้อเท้าสูง 0.08, ต้นแขน 0.29, ปลายแขน 0.26, สะโพกห่างกึ่งกลาง 0.095, ไหล่ห่างกึ่งกลาง 0.19 และสูงจากข้อต่ออก 0.20, สะโพกถึงข้อต่อท้อง 0.10, ท้อง 0.16, อก 0.27, คอ 0.09, ศีรษะ 0.22, จมูกเท้าอยู่หน้าข้อเท้า 0.13 และต่ำกว่า 0.05, ข้อมือถึงกลางฝ่ามือ 0.08
+
+`pole` และ `knee` เป็นเวกเตอร์ทิศทาง ไม่ใช่จุด อยู่ในพิกัดโลก ยกเว้น `kind: 'chest'` ที่ทั้ง `wrist` และ `pole` อยู่ในพิกัดของอก โดยมีจุดเริ่มที่ข้อต่ออก
+
+- [ ] **Step 1:** ตั้งโปรเจกต์ด้วยเวอร์ชันใน Tech Stack และสคริปต์ `dev`, `test`, `build` (`tsc --noEmit && vite build`) ตั้ง Tailwind, alias `@/` และ shadcn/ui พร้อมตัวแปรธีมมืดใน `src/styles.css`; `index.html` มี `class="dark"`, `color-scheme: dark`, `theme-color` และสีพื้นหลังแบบ inline เพื่อไม่ให้จอวาบขาวตอนโหลด
+- [ ] **Step 2:** เขียนเทสต์ให้ล้มก่อน
+  - `solveTwoBone`: ความยาวกระดูกทั้งสองคงเดิม (±1e-6), ข้อกลางงอไปทาง `pole`, เป้าหมายไกลเกินให้แขนตรงและ `overreach` เท่าระยะที่ขาด, เป้าหมายซ้อน root ไม่เกิด NaN
+  - `solvePose`: ท่ายืนตรงมีศีรษะสูงสุดและฝ่าเท้าที่ y≈0; `pelvis.pitch = 90` ให้ศีรษะชี้ +Z และหน้าคว่ำ
+  - `samplePose`: เท้าที่ตำแหน่งเท่ากันสอง keyframe อยู่นิ่งทุกค่า t แม้สะโพกขยับ; ผสม `angles` กับ `world` แล้วต่อเนื่อง; t นอก 0–1 ถูก clamp
+  - ความเร็วเมื่อผ่าน keyframe กลางทาง (ค่า 0 → 1 → 2) ไม่เป็นศูนย์; keyframe ติดกันที่ค่าเท่ากันได้ค่าคงที่ ไม่เหวี่ยงเกิน; ความเร็วที่จุดต่อวน t=1 กับ t=0 ตรงกัน
+- [ ] **Step 3:** รัน `pnpm test` ต้องเห็น FAIL เพราะยังไม่มีฟังก์ชัน
+- [ ] **Step 4:** เขียน `ik.ts` และ `solve.ts` ผสมค่าด้วย monotone cubic (Fritsch–Carlson) แบบวนรอบ ท่าจะได้ไม่กระตุกที่ keyframe และไม่เหวี่ยงเกินค่า ถ้าแขนข้างหนึ่งใช้ `kind` เดียวตลอดท่าให้ผสมพารามิเตอร์ ถ้าปนกันให้แปลงทุก keyframe ของแขนนั้นเป็นตำแหน่งข้อมือในโลกก่อน
+- [ ] **Step 5:** รัน `pnpm test` ต้อง PASS
+
+### Task 2: ตัวละครและกล้ามเนื้อ
+
+**Files:**
+- Create: `src/figure/{sdf,body,Figure,props}.ts`
+- Test: `src/figure/figure.test.ts`
+
+**Interfaces:**
+- Consumes: `SolvedPose`, `Segment`
+- Produces:
+
+```ts
+type Muscle = 'chest'|'shoulders'|'biceps'|'triceps'|'forearms'|'traps'|'lats'|'lowerBack'
+            | 'abs'|'obliques'|'glutes'|'quads'|'hamstrings'|'calves'
+type PropKind = 'none' | 'dumbbells' | 'barbell'
+class Figure { readonly object: Group; apply(p: SolvedPose): void
+  highlight(primary: Muscle[], secondary: Muscle[]): void; setProp(k: PropKind): void
+  lowestY(segment?: Segment): number   // จุดต่ำสุดของผิวจริงหลัง apply
+  dispose(): void }
+```
+
+แนวทาง: แต่ละท่อนของร่างกายเป็นชิ้นแข็งแบบหุ่นข้อต่อ ปั้นจากทรงรีและแคปซูลที่หลอมผิวเข้าหากัน (SDF + surface nets, ช่องกริดราว 1 ซม.) แต่ละจุดบนผิวจำว่าเป็นกล้ามเนื้อใด การเน้นสีจึงเปลี่ยนแค่สีของจุด ชิ้นด้านขวาสะท้อนจากด้านซ้าย รูปทรงสร้างครั้งเดียวและใช้ร่วมกันทุก `Figure` ทั้งในภาพการ์ดและหน้าท่า
+
+- [ ] **Step 1:** เขียนเทสต์ให้ล้มก่อน: ทรงกลมจาก surface nets เป็นผิวปิดและรัศมีคลาดไม่เกินหนึ่งช่องกริด; กล้ามเนื้อทั้ง 14 มัดมีจุดบนผิวอย่างน้อย 20 จุด; `highlight(['quads'], [])` เปลี่ยนสีเฉพาะจุดของ quads และเรียกซ้ำด้วยค่าว่างแล้วกลับสีเดิม; บาร์เบลอยู่กึ่งกลางระหว่างสองมือ (±5 มม.)
+- [ ] **Step 2:** รันให้เห็น FAIL แล้วเขียนโค้ด
+- [ ] **Step 3:** รัน `pnpm test` ต้อง PASS และสร้างร่างทั้งตัวเสร็จใน 500 ms บนเครื่องนี้
+
+### Task 3: ตัวแสดงผล 3D กับสควอตและวิดพื้น (จุดตรวจหน้าตา)
+
+**Files:**
+- Create: `src/viewer/{Stage.ts,ExerciseViewer.tsx}`, `src/exercises/{types,squat,push-up,index}.ts`, `.claude/launch.json`
+- Test: `src/viewer/ExerciseViewer.test.tsx`, `src/exercises/exercises.test.ts`
+
+**Interfaces (Produces):**
+
+```ts
+type Phase = { from: number; label: string; breath: 'in' | 'out' | 'hold' | 'free' }
+type Background = 'none' | 'trained'                      // ไม่มีพื้นฐาน / มีพื้นฐาน
+type Level = 'beginner' | 'intermediate' | 'advanced'      // ระดับผู้ฝึก: เริ่มต้น / ปานกลาง / สูง
+type Dose = { sets: number; amount: number }
+type Exercise = { id: string; nameTh: string; nameEn: string
+  primary: Muscle[]; secondary: Muscle[]; equipment: 'none' | 'dumbbells' | 'barbell'
+  difficulty: 'easy' | 'medium' | 'hard'; duration: number   // ความยากของท่า, วินาทีต่อรอบ
+  unit: 'reps' | 'repsPerSide' | 'seconds'; recommended: Record<Background, Record<Level, Dose>>
+  keyframes: Keyframe[]; phases: Phase[]; contacts: { joint: Joint; segment: Segment; from: number; to: number }[]
+  thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: string[] }
+type CameraView = 'front' | 'side' | 'back' | 'threeQuarter'
+class Stage { constructor(canvas: HTMLCanvasElement, onContextLost: () => void); setExercise(e: Exercise): void
+  setTime(t: number): void; setView(v: CameraView): void; resize(): void; dispose(): void }
+<ExerciseViewer exercise={Exercise} />
+exercises: Exercise[]; getExercise(id: string): Exercise | undefined
+```
+
+ปุ่มควบคุม: เล่น/หยุด, ความเร็ว 0.25× 0.5× 1× 1.5×, แถบเลื่อนเวลาที่มีขีดบอกจังหวะ, ก่อนหน้า/ถัดไปทีละจังหวะ (กดแล้วหยุดเล่น), มุมหน้า/ข้าง/หลัง และลากหมุนหรือซูมได้ กล้องลงใต้พื้นไม่ได้ และแสดงชื่อจังหวะกับการหายใจตามเวลาจริง
+
+- [ ] **Step 1:** เขียน `exercises.test.ts` ที่วนทุกท่าใน `exercises` ตรวจ 120 ช่วงเวลาต่อรอบ
+  - keyframe เริ่มที่ 0 จบที่ 1 และต่อวนกันสนิท (≤ 1 มม.); `overreach` ≤ 5 มม.
+  - `lowestY()` ของผิวจริงทั้งตัว ≥ −1 ซม. (ตรวจผิว ไม่ใช่จุดข้อต่อ)
+  - ช่วงใน `contacts` ข้อต่อเคลื่อนไม่เกิน 5 มม. และ `lowestY(segment)` ห่างพื้นไม่เกิน 1 ซม.
+  - เข่าและศอกงอ 0–155°; ไม่มีข้อต่อใดกระโดดเกิน 12 ซม. ระหว่างช่วงตรวจ
+  - ขั้นตอน ≥ 3 ข้อ, ข้อผิดพลาด ≥ 2 ข้อ, มีจังหวะหายใจ, เฟสเรียงเวลาและเริ่มที่ 0
+  - `recommended` ครบ 6 ช่อง; `sets × amount` ไม่ลดลงเมื่อระดับสูงขึ้น; `trained.beginner` ≥ `none.advanced`
+- [ ] **Step 2:** เขียนเทสต์ `ExerciseViewer` (จำลอง `Stage`): กดหยุดแล้วเวลาไม่เดิน; ความเร็ว 0.5× เดินครึ่งหนึ่ง; กด "จังหวะถัดไป" จากจังหวะสุดท้ายวนไปจังหวะแรกและหยุด; `prefers-reduced-motion` เริ่มแบบหยุด; `Stage` โยน error แล้วเห็นข้อความ "อุปกรณ์นี้แสดงภาพ 3D ไม่ได้"; เรียก `onContextLost` ระหว่างเล่นแล้วเห็นข้อความพร้อมปุ่ม "ลองใหม่"
+- [ ] **Step 3:** รันให้เห็น FAIL แล้วเขียน `Stage`, `ExerciseViewer` สควอต และวิดพื้น หยุดเรนเดอร์เมื่อแท็บถูกซ่อน และจำกัด pixel ratio ที่ 2 ปุ่มใช้ `button`, `slider`, `toggle-group` ของ shadcn/ui ฉากพื้นเข้มมีไฟขอบ (rim light) ให้ตัวละครแยกจากพื้นหลังทุกมุม และ `Stage` อ่านสีจากตัวแปรธีม
+- [ ] **Step 4:** รัน `pnpm test` ต้อง PASS
+- [ ] **Step 5:** เปิดในเบราว์เซอร์ ถ่ายภาพสควอตและวิดพื้นที่จุดบนและล่าง จากมุมหน้า/ข้าง/หลัง แก้สัดส่วนและรอยต่อจนดูเป็นคนที่มีกล้ามเนื้ออ่านออก
+- [ ] **Step 6:** ส่งภาพให้ผู้ใช้ดูหน้าตาตัวละคร แล้วรอคำตอบก่อนทำอีก 10 ท่า
+
+### Task 4: อีก 10 ท่า
+
+**Files:**
+- Create: `src/exercises/{lunge,plank,sit-up,glute-bridge,jumping-jack,mountain-climber,burpee,deadlift,biceps-curl,shoulder-press}.ts`
+- Modify: `src/exercises/index.ts`, `src/exercises/exercises.test.ts`
+
+| ท่า | กล้ามเนื้อหลัก / รอง | อุปกรณ์ | ความยากของท่า | จุดที่ต้องนิ่ง |
+|---|---|---|---|---|
+| สควอต Squat | quads, glutes / hamstrings, lowerBack | ไม่มี | ง่าย | เท้าสองข้าง |
+| ลันจ์ Lunge | quads, glutes / hamstrings, calves | ไม่มี | ง่าย | เท้าหน้า |
+| วิดพื้น Push-up | chest, triceps / shoulders, abs | ไม่มี | กลาง | มือ จมูกเท้า |
+| แพลงก์ Plank | abs, obliques / shoulders, lowerBack | ไม่มี | ง่าย | ศอก จมูกเท้า |
+| ซิตอัพ Sit-up | abs / obliques | ไม่มี | ง่าย | เท้า |
+| กลูตบริดจ์ Glute bridge | glutes / hamstrings, lowerBack | ไม่มี | ง่าย | เท้า |
+| จัมปิงแจ็ก Jumping jack | calves, shoulders / quads, glutes | ไม่มี | ง่าย | – |
+| เมาน์เทนไคลเมอร์ Mountain climber | abs / shoulders, quads, obliques | ไม่มี | กลาง | มือ |
+| เบอร์พี Burpee | quads, chest / shoulders, triceps, abs, glutes | ไม่มี | ยาก | มือช่วงวางพื้น |
+| เดดลิฟต์ Deadlift | hamstrings, glutes, lowerBack / quads, traps, forearms | บาร์เบล | ยาก | เท้า |
+| ไบเซปเคิร์ล Biceps curl | biceps / forearms | ดัมเบล | ง่าย | เท้า |
+| โชลเดอร์เพรส Shoulder press | shoulders / triceps, traps | ดัมเบล | กลาง | เท้า |
+
+ค่า `recommended` และ `unit` ของทั้ง 12 ท่าใช้ตามตาราง "จำนวนที่แนะนำ" ในดีไซน์ทุกช่อง (รวมสควอตและวิดพื้นใน Task 3)
+
+- [ ] **Step 1:** เพิ่มเทสต์: ค่า `recommended` ตรงกับตารางในดีไซน์; มีครบ 12 ท่าตามตารางและ id ไม่ซ้ำ; เดดลิฟต์มีแกนบาร์ห่างผิวขา 1–12 ซม. ตลอดทาง (ไม่ทะลุหน้าแข้งหรือเข่า และไม่ลอยออกไปไกล); ไบเซปเคิร์ลใช้ `gripUnder` ส่วนเดดลิฟต์และโชลเดอร์เพรสใช้ `gripOver` เทสต์จาก Task 3 ครอบทุกท่าที่ลงทะเบียนอยู่แล้ว
+- [ ] **Step 2:** รันให้เห็น FAIL แล้วเขียนทีละท่าจนเทสต์ของท่านั้น PASS
+- [ ] **Step 3:** ทำหน้าเฉพาะโหมด dev (`#/dev/sheet`) เรียง 6 ช่วงเวลาของทุกท่า ตรวจด้วยตาจากมุมหน้าและข้าง แล้วแก้ท่าที่ดูผิดธรรมชาติ หน้านี้ไม่ติดไปใน build จริง
+
+### Task 5: หน้าคลังและหน้าท่า
+
+**Files:**
+- Create: `src/router.ts`, `src/exercises/search.ts`, `src/viewer/thumbnails.ts`, `src/pages/{Library,ExercisePage,NotFound}.tsx`
+- Modify: `src/main.tsx`, `src/styles.css`
+- Test: `src/exercises/search.test.ts`, `src/pages/pages.test.tsx`
+
+**Interfaces (Produces):**
+
+```ts
+type Filters = { query: string; muscle: Muscle | null; equipment: Exercise['equipment'] | null; difficulty: Exercise['difficulty'] | null }
+filterExercises(list: Exercise[], f: Filters): Exercise[]
+renderThumbnail(e: Exercise): Promise<string>   // data URL, ใช้ renderer ร่วมตัวเดียวและแคชไว้, reject เมื่อไม่มี WebGL
+```
+
+ทิศทางหน้าตา (ข้อเสนอของผู้สร้าง ผู้ใช้แก้ได้): Dark Theme แบบสตูดิโอไฟมืด พื้นเทาเข้มเกือบดำ (ไม่ดำสนิท) ตัวละครสีเทาเซรามิกอ่อนให้เด่นจากฉาก กล้ามเนื้อหลักสีส้มแดง กล้ามเนื้อรองสีเดียวกันแต่หม่นกว่า มีคำอธิบายสีกำกับ ไม่ใช้สีส้มแดงกับปุ่มทั่วไป เพื่อให้สีนี้หมายถึงกล้ามเนื้อเท่านั้น ใช้ skill `frontend-design` ลงรายละเอียดก่อนปรับธีม ไม่ปล่อยหน้าตา shadcn แบบค่าเริ่มต้น
+
+- [ ] **Step 1:** เขียนเทสต์ให้ล้มก่อน: `"  SQUAT "`, `"สควอต"` และ `"squat"` เจอสควอต; กรอง `glutes` เจอทั้งท่าที่เป็นกล้ามเนื้อหลักและรอง โดยท่าหลักขึ้นก่อน; ตัวกรองหลายตัวใช้ร่วมกันแบบ AND; ไม่พบผลให้มีปุ่ม "ล้างตัวกรอง"; `#/e/unknown` ขึ้นหน้าไม่พบ; หน้าท่ามีขั้นตอน การหายใจ และข้อผิดพลาดครบ; `renderThumbnail` reject แล้วการ์ดแสดงภาพแทน และยังค้นหากับกดเข้าได้
+- [ ] **Step 2:** รันให้เห็น FAIL แล้วเขียนโค้ด การ์ดเป็นลิงก์จริงที่ใช้คีย์บอร์ดได้ หน้าคลังแสดงข้อความการ์ดก่อน แล้วค่อยโหลด Three.js และเติมภาพทีละใบ เพื่อให้หน้าแรกขึ้นไว
+- [ ] **Step 3:** บนจอกว้าง ตัวละครอยู่ซ้ายและคำอธิบายอยู่ขวา บนมือถือตัวละครอยู่บนและปุ่มควบคุมอยู่ในระยะนิ้วโป้ง
+- [ ] **Step 4:** รัน `pnpm test` ต้อง PASS
+
+### Task 6: จำนวนที่แนะนำ ท่าโปรด ชุดฝึก และโน้ต
+
+**Files:**
+- Create: `src/store/{storage,library}.ts`, `src/pages/{Sets,SetPage}.tsx`, `src/pages/{AddToSet,Recommendation}.tsx`
+- Modify: `src/pages/{Library,ExercisePage}.tsx`, `src/router.ts`
+- Test: `src/store/library.test.ts`, `src/pages/sets.test.tsx`
+
+**Interfaces (Produces):**
+
+```ts
+type SetItem = { key: string; exerciseId: string; sets: number; amount: number; note: string }
+type WorkoutSet = { id: string; name: string; items: SetItem[]; updatedAt: string }   // id และ key เป็น UUID, updatedAt เป็น ISO 8601
+type Profile = { background: Background; level: Level }   // ค่าเริ่มต้น: none, beginner
+type LibraryState = { profile: Profile; favorites: string[]; workoutSets: WorkoutSet[] }
+libraryStorage: PersistStorage<LibraryState>   // storage.ts: ที่เดียวที่แตะ localStorage; Backend ภายหลังสลับตัวนี้ (รองรับ async)
+useLibrary   // Zustand store + persist middleware: LibraryState & { ready: boolean; saveFailed: boolean } และ action ด้านล่าง
+setProfile(patch: Partial<Profile>); toggleFavorite(id); createSet(name): string; renameSet(id, name); deleteSet(id)
+addItem(setId, exerciseId)   // ใช้ recommended ตาม profile ปัจจุบัน
+updateItem(setId, key, patch); moveItem(setId, key, -1 | 1); removeItem(setId, key)
+```
+
+- [ ] **Step 1:** เขียนเทสต์ให้ล้มก่อน: บันทึกแล้วโหลดกลับได้ครบ; JSON เสียได้สถานะว่างโดยไม่พัง; ท่าที่ไม่มีในคลังถูกข้าม; `setItem` โยน error แล้ว `saveFailed` เป็นจริงแต่ข้อมูลยังอยู่ในหน้า; เซ็ตถูกจำกัด 1–20 และจำนวนครั้ง/วินาที 1–999 โดยค่าว่างกลับเป็นค่าเดิม; ชื่อชุดว่างได้ชื่อ "ชุดฝึกใหม่"; สควอตที่ `none/beginner` แสดง "2 เซ็ต × 8 ครั้ง" และเปลี่ยนเป็น `trained/advanced` แสดง "4 เซ็ต × 20 ครั้ง"; ลันจ์ขึ้น "ครั้งต่อข้าง" และแพลงก์ขึ้น "วินาที"; ตัวเลือกอยู่ครบหลังรีโหลด และค่าที่เสียหรือขาดกลับเป็น `none/beginner`; เพิ่มท่าเข้าชุดฝึกได้จำนวนตาม `profile` และเปลี่ยน `profile` ภายหลังไม่แก้จำนวนที่บันทึกแล้ว; แก้ชุดฝึกแล้ว `updatedAt` ใหม่ขึ้น; สร้าง UUID ได้แม้ไม่มี `crypto.randomUUID` (เปิดจากมือถือผ่าน http ในวง LAN); store ทำงานได้กับ `PersistStorage` จำลองแบบ async และก่อน `ready` ไม่บันทึกทับข้อมูลเดิม; เปิดชุดฝึกที่ไม่มีอยู่ขึ้นหน้าไม่พบ เฉพาะหลัง `ready`
+- [ ] **Step 2:** รันให้เห็น FAIL แล้วเขียน store ด้วย Zustand + `persist` (`version: 1`) โดย `libraryStorage` ดัก error จาก `setItem` แล้วตั้ง `saveFailed` และให้แท็บอื่นอัปเดตตามโดยเรียก `persist.rehydrate()` เมื่อมี event `storage`
+- [ ] **Step 3:** ทำส่วน "ควรทำกี่ครั้ง" ในหน้าท่า: สลับ ไม่มีพื้นฐาน/มีพื้นฐาน แล้วเห็นทั้งสามระดับพร้อมกันโดยระดับที่เลือกเด่นขึ้น มีหมายเหตุให้หยุดเมื่อเจ็บหรือท่าเริ่มเสีย ส่วนหน้าคลังมีตัวเลือกเดียวกันด้านบน และการ์ดแต่ละใบแสดงจำนวนตามที่เลือก
+- [ ] **Step 4:** ทำหน้าเว็บ: ปุ่มโปรดบนการ์ดและหน้าท่า, ตัวกรอง "ท่าโปรด", ปุ่ม "เพิ่มเข้าชุดฝึก" ที่สร้างชุดใหม่ได้ทันที, หน้าชุดฝึกที่แก้จำนวน โน้ต และลำดับได้ การลบชุดฝึกต้องยืนยันก่อน
+- [ ] **Step 5:** รัน `pnpm test` ต้อง PASS
+
+### Task 7: ตรวจรวม
+
+- [ ] **Step 1:** `pnpm test` และ `pnpm build` ผ่านโดยไม่มี error
+- [ ] **Step 2:** ในเบราว์เซอร์ที่ 1280px และ 375px เดินครบเส้นทาง: ค้นหา → เปิดท่า → หมุน/หยุด/เปลี่ยนมุม → เปลี่ยนพื้นฐานและระดับ → กดโปรด → เพิ่มเข้าชุดฝึก → แก้เซ็ตและโน้ต → รีโหลดแล้วข้อมูลยังอยู่
+- [ ] **Step 3:** เปิดครบ 12 ท่า ไม่มี error ใน console หน้าไม่ล้นแนวนอน และสลับท่าไปมา 20 ครั้งแล้วจำนวน geometry ใน `renderer.info.memory` ไม่เพิ่มขึ้นเรื่อย ๆ
+- [ ] **Step 4:** จำลอง CPU ช้าลง 4 เท่าที่ 375px: ข้อความการ์ดขึ้นภายใน 2 วินาที และหน้าท่าเล่นได้ ≥ 30 fps ถ้าไม่ถึงให้ลดความละเอียดผิว
+- [ ] **Step 5:** ใช้คีย์บอร์ดอย่างเดียวได้ครบ เห็นกรอบโฟกัสชัด และตัวหนังสือผ่านคอนทราสต์ 4.5:1 บนพื้นเข้ม รวมข้อความสีจาง และแยกกล้ามเนื้อหลัก/รองได้โดยมีชื่อกำกับ ไม่พึ่งสีอย่างเดียว
+- [ ] **Step 6:** เขียน `README.md` สั้น ๆ: วิธีรัน และวิธีเพิ่มท่าใหม่

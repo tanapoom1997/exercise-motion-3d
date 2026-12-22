@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web", "runtimeExecutable": "/bin/zsh", "runtimeArgs": ["-lc", "source ~/.nvm/nvm.sh && nvm use >/dev/null && pnpm dev --port 5173 --strictPort"], "port": 5173 }
+  ]
+}
