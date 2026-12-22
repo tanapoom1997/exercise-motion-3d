@@ -189,7 +189,7 @@ function splitTissue({ mesh, ...paint }: Sculpt, tissueOf: (center: Vector3, nor
   return { mesh: { p: take(mesh.p, 3), i }, fiber: take(paint.fiber, 3), tendon: take(paint.tendon, 1), tissue }
 }
 
-const deep = (n: Vector3) => n.z > 0.25 && n.x < 0.6
+const deep = (n: Vector3) => n.z > 0.35 && n.x < 0.35
 
 /** กดขอบหน้าของก้นให้แนบกล้ามเนื้อข้างใต้ ไม่ให้เผยอจนมองลอดได้ */
 export function tuckGlute(mesh: Mesh) {

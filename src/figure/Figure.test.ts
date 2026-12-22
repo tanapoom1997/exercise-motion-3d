@@ -208,7 +208,7 @@ describe('ผิวที่เห็นจากภายนอก', () => {
     const solved = solvePose(stand({ neck }))
     const surface = surfaceOf(figureOf(solved))
     const local = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(solved.rotations.head)
-    // กลางพื้นปาก ระหว่างปลายคางกับลูกกระเดือก เริ่มมองใกล้ ๆ เพราะตอนก้มอกอยู่ชิดคาง
+    // กลางพื้นปาก ระหว่างปลายคางกับลูกกระเดือก ก้มแค่ 15° เพราะที่ 30° จุดเริ่มมองจมอยู่ในอก
     const holes: string[] = []
     for (const z of [0.085, 0.1, 0.115]) {
       for (const x of [0.004, 0.015, 0.028]) {

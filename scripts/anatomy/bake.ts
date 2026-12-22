@@ -65,6 +65,11 @@ type Part = Paint & { name: string; mesh: Mesh; tissue: Tissue | Tissue[]; weigh
 const parts: Part[] = []
 const plain = (mesh: Mesh): Paint => ({ fiber: mesh.p.slice(), tendon: new Float32Array(vertexCount(mesh)) })
 const rigid = (mesh: Mesh, bone: Bone) => Array.from({ length: vertexCount(mesh) }, (): Weights => ({ [bone]: 1 }))
+/** กล้ามเนื้อหน้าสะโพกกับปลายบนของแถบเอ็นต่อกัน จึงงอไล่จากสะโพกไปต้นขาด้วยสัดส่วนเดียวกัน */
+const acrossHip = (y: number): Weights => {
+  const pelvis = smoothstep(0.75, 0.9, y)
+  return { pelvis, thigh: 1 - pelvis }
+}
 const alongTrunk = (mesh: Mesh) => Array.from({ length: vertexCount(mesh) }, (_, k) => trunk(mesh.p[k * 3 + 1]))
 
 for (const { id, tissue, anchors, grain, bulge = 0, tendon } of MUSCLE_PARTS) {
@@ -76,7 +81,9 @@ for (const { id, tissue, anchors, grain, bulge = 0, tendon } of MUSCLE_PARTS) {
   if (bulge > 0) inflate(mesh, bulge / 1000, paint)
   if (id === 'FJ1418M') tuckGlute(mesh)
   const cut = id === 'FJ1418M' ? splitDeep({ mesh, fiber: paint.fiber, tendon: paint.tendon }) : { mesh, fiber: paint.fiber, tendon: paint.tendon, tissue }
-  const weights = anchors.length === 1 && anchors[0] === 'trunk' ? alongTrunk(mesh) : weigh(cut.mesh, anchors.flatMap(fieldsOf))
+  const weights = anchors.length === 1 && anchors[0] === 'trunk' ? alongTrunk(mesh)
+    : id === 'FJ1438M' ? Array.from({ length: vertexCount(mesh) }, (_, k) => acrossHip(mesh.p[k * 3 + 1]))
+      : weigh(cut.mesh, anchors.flatMap(fieldsOf))
   parts.push({ name: id, weights, ...cut })
 }
 const muscle = (id: string) => parts.find((p) => p.name === id)!.mesh
@@ -97,7 +104,15 @@ parts.push({ name: 'lats', tissue: 'lats', ...lats,
 })
 
 const band = sculptBand([...bones('thigh'), ...bones('shin'), ...['FJ1433M', 'FJ1442M', 'FJ1443M', 'FJ1395M', 'FJ1418M', 'FJ1438M'].map(muscle)])
-parts.push({ name: 'band', weights: weigh(band.mesh, (['pelvis', 'thigh', 'shin'] as const).flatMap(fieldsOf)), ...band })
+parts.push({ name: 'band', ...band,
+  weights: weigh(band.mesh, (['pelvis', 'thigh', 'shin'] as const).flatMap(fieldsOf)).map((w, k): Weights => {
+    const p = at(band.mesh, k)
+    const front = smoothstep(0.07, 0.1, p.z) * smoothstep(0.66, 0.72, p.y)
+    const hip = acrossHip(p.y)
+    const mix = (bone: 'pelvis' | 'thigh') => (w[bone] ?? 0) * (1 - front) + hip[bone]! * front
+    return { pelvis: mix('pelvis'), thigh: mix('thigh'), shin: (w.shin ?? 0) * (1 - front) }
+  }),
+})
 
 const skin = load(SKIN)
 const face = sculptFace(simplify(outerShell(skin, (t) => skin.p[skin.i[t] * 3 + 1] > 1.36 && skin.p[skin.i[t] * 3] > -0.02), 9000, 0.0008))
