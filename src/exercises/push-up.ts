@@ -1,32 +1,11 @@
 import { MathUtils } from 'three'
-import { BALL_Y, BODY, SIDES } from '../rig/skeleton'
-import { symmetric } from '../rig/solve'
-import type { Keyframe, Pose } from '../rig/types'
+import { SIDES } from '../rig/skeleton'
+import type { Keyframe } from '../rig/types'
+import { bodyLine } from './body-line'
 import type { Contact, Exercise } from './types'
 
-/** จมูกเท้าและข้อมือวางนิ่ง ตัวยาวตามแกน Z โดยมีกลางลำตัวอยู่ราวกลางฉาก */
-const TOES = -0.8
-/** ระยะจากข้อเท้าถึงสะโพก สั้นกว่าขาเหยียดสุดเล็กน้อยเพื่อไม่ให้เข่าล็อก */
-const LEG = BODY.thigh + BODY.shin - 0.0005
-
-/** ทั้งตัวเป็นแผ่นตรงที่หมุนรอบจมูกเท้า `tilt` คือองศาจากท่ายืน 90 คือขนานพื้น */
-function plank(tilt: number): Pose {
-  const angle = MathUtils.degToRad(tilt)
-  const up = BODY.ballDown + LEG
-  return symmetric({
-    pelvis: {
-      pos: [
-        0,
-        BALL_Y + up * Math.cos(angle) + BODY.ballForward * Math.sin(angle),
-        TOES + up * Math.sin(angle) - BODY.ballForward * Math.cos(angle),
-      ],
-      pitch: tilt,
-    },
-    abdomen: 0, chest: 0, neck: 0,
-    arm: { kind: 'world', wrist: [0.28, 0.034, 0.47], pole: [1, 0.1, -1], hand: 'flat' },
-    leg: { ball: [BODY.hipHalf, BALL_Y, TOES], pitch: tilt, knee: [0, -1, 0] },
-  })
-}
+const plank = (tilt: number) =>
+  bodyLine(tilt, { kind: 'world', wrist: [0.28, 0.034, 0.47], pole: [1, 0.1, -1], hand: 'flat' })
 
 const TOP = 71.8
 const BOTTOM = 87.5

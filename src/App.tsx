@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { exercises, getExercise } from './exercises'
+import { CATEGORIES } from './exercises/categories'
 import type { Stance } from './exercises/types'
 import { ExerciseViewer } from './viewer/ExerciseViewer'
 
@@ -17,18 +18,39 @@ export function App() {
           {exercise.nameTh} <span lang="en" className="font-normal text-muted-foreground">{exercise.nameEn}</span>
         </h2>
       </header>
-      {/* ตัวเลือกชั่วคราวจนกว่าจะมีหน้าคลัง */}
-      <ToggleGroup
-        type="single" aria-label="เลือกท่า" spacing={0} variant="outline"
-        value={id}
-        onValueChange={(value) => value && setId(value)}
-      >
-        {exercises.map((e) => (
-          <ToggleGroupItem key={e.id} value={e.id} className="h-10 px-4! data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
-            {e.nameTh}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      {/* ตัวเลือกชั่วคราวจนกว่าจะมีหน้าคลัง หมวดเป็นแท็บ ส่วนท่าในหมวดเป็นปุ่ม */}
+      <nav aria-label="ท่าออกกำลังกาย" className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-3 text-sm">
+        <span aria-hidden className="text-muted-foreground">หมวด</span>
+        <ToggleGroup
+          type="single" aria-label="เลือกหมวด" spacing={1} className="w-full flex-wrap rounded-none border-b"
+          value={exercise.category}
+          onValueChange={(category) => category && setId(exercises.find((e) => e.category === category)!.id)}
+        >
+          {CATEGORIES.filter((c) => exercises.some((e) => e.category === c.id)).map((c) => (
+            <ToggleGroupItem
+              key={c.id} value={c.id}
+              className="-mb-px h-10 rounded-none border-b-2 border-transparent px-3 text-base text-muted-foreground data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+            >
+              {c.nameTh}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <span aria-hidden className="text-muted-foreground">ท่า</span>
+        <ToggleGroup
+          type="single" aria-label="เลือกท่า" variant="outline" className="w-full flex-wrap"
+          value={id}
+          onValueChange={(value) => value && setId(value)}
+        >
+          {exercises.filter((e) => e.category === exercise.category).map((e) => (
+            <ToggleGroupItem
+              key={e.id} value={e.id}
+              className="h-10 rounded-full px-4 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+            >
+              {e.nameTh}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </nav>
       <ExerciseViewer exercise={exercise} stance={stance} onStanceChange={setStance} />
       {/* ข้อความเครดิตตามที่เจ้าของข้อมูลกำหนด ห้ามแปลหรือตัด */}
       <footer className="text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-2">

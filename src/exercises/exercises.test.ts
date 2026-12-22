@@ -8,7 +8,7 @@ import type { SolvedPose } from '../rig/types'
 import { COLORS, testBody } from '../test/body'
 import { exercises, getExercise } from './index'
 import { hasStance, inStance } from './stance'
-import type { Dose } from './types'
+import type { Category, Dose } from './types'
 
 const body = await testBody()
 /** จำนวนช่วงเวลาที่ตรวจต่อรอบ */
@@ -25,10 +25,33 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
+it('หมวดบอดี้เวทครบ 6 ท่าตามลำดับในดีไซน์ และหมัดตรงอยู่หมวดมวย', () => {
+  const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
+  expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
+  expect(idsIn('boxing')).toEqual(['cross'])
+})
+
+it('ท่าบอดี้เวทใหม่มีข้อมูลตรงกับตารางในแผน', () => {
+  const facts = ['lunge', 'plank', 'sit-up', 'glute-bridge'].map((id) => {
+    const e = getExercise(id)
+    return e && [e.nameTh, e.nameEn, e.unit, e.difficulty, e.equipment, e.primary.join(), e.secondary.join()].join(' | ')
+  })
+  expect(facts).toEqual([
+    'ลันจ์ | Lunge | repsPerSide | easy | none | quads,glutes | hamstrings,calves',
+    'แพลงก์ | Plank | seconds | easy | none | abs,obliques | shoulders,lowerBack',
+    'ซิตอัพ | Sit-up | reps | easy | none | abs | obliques',
+    'กลูตบริดจ์ | Glute bridge | reps | easy | none | glutes | hamstrings,lowerBack',
+  ])
+})
+
 /** ตาราง "จำนวนที่แนะนำ" ในดีไซน์ เรียงไม่มีพื้นฐานแล้วมีพื้นฐาน จากเริ่มต้นถึงสูง */
 const DOSES: Record<string, string> = {
   squat: '2×8 2×12 3×12 3×12 3×15 4×20',
+  lunge: '2×5 2×8 3×8 3×8 3×12 4×12',
   'push-up': '2×4 2×6 3×8 3×8 3×12 4×15',
+  plank: '2×10 2×20 3×20 3×30 3×45 3×60',
+  'sit-up': '2×6 2×10 3×10 3×12 3×15 4×20',
+  'glute-bridge': '2×8 2×12 3×12 3×12 3×15 4×20',
   cross: '2×8 2×12 3×12 3×12 3×20 4×20',
 }
 

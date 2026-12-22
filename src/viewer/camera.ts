@@ -8,6 +8,8 @@ const UP = new Vector3(0, 1, 0)
 
 /** ระยะจากข้อมือถึงโคนนิ้ว (เมตร) */
 const KNUCKLES = 0.1
+/** ระยะจากข้อเท้าไปถึงกระดูกส้นเท้า ซึ่งยื่นไปข้างหลังเลยข้อต่อ */
+const HEEL = 0.03
 
 /** ทิศจากตัวละครไปหากล้อง เป็นองศา: หมุนรอบตัวจากด้านหน้าไปทางซ้ายของตัวละคร และความสูง */
 const VIEWS: Record<CameraView, { around: number; above: number }> = {
@@ -31,7 +33,9 @@ export function motionBounds(keyframes: Keyframe[]): Box3 {
     const crown = new Vector3(0, BODY.head, 0).applyQuaternion(rotations.head).add(joints.head)
     const knuckles = SIDES.map((s) =>
       new Vector3(0, -KNUCKLES, 0).applyQuaternion(rotations[`hand${s}`]).add(joints[`wrist${s}`]))
-    for (const point of [...Object.values(joints), crown, ...knuckles]) bounds.expandByPoint(point)
+    const heels = SIDES.map((s) =>
+      new Vector3(0, 0, -HEEL).applyQuaternion(rotations[`foot${s}`]).add(joints[`ankle${s}`]))
+    for (const point of [...Object.values(joints), crown, ...knuckles, ...heels]) bounds.expandByPoint(point)
   }
   // ข้อต่ออยู่ในเนื้อ จึงเผื่อความหนาของตัวและความยาวนิ้ว
   bounds.expandByScalar(0.1)

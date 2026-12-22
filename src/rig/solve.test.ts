@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { BALL_Y, BODY, JOINTS, SEGMENTS, SIDES, STANDING_HIP } from './skeleton'
-import { mirrorKeyframes, samplePose, solvePose, symmetric } from './solve'
+import { mirrorKeyframes, pinJoint, samplePose, solvePose, symmetric } from './solve'
 import type { ArmPose, Hand, Joint, Keyframe, Pose, Segment, SolvedPose, Vec3 } from './types'
 
 const hanging: ArmPose = { kind: 'angles', out: 5, fwd: 0, elbow: 5 }
@@ -424,5 +424,16 @@ describe('symmetric และ mirrorKeyframes', () => {
         expect(b.rotations[s].angleTo(new Quaternion(q.x, -q.y, -q.z, q.w)), s).toBeLessThan(1e-6)
       }
     }
+  })
+})
+
+describe('ตรึงข้อต่อ', () => {
+  it('เลื่อนทั้งลำตัวให้ข้อต่อที่เลือกอยู่ตรงจุดที่กำหนด โดยมุมทุกค่าและเท้าคงเดิม', () => {
+    const pose = stand({ pelvis: { pos: [0.4, 0.6, 0.2], pitch: -100, yaw: 10 }, abdomen: 8, chest: 12, neck: 15 })
+    const at: Vec3 = [0.19, 0.11, -0.4]
+    const pinned = pinJoint(pose, 'shoulderL', at)
+    expect(solvePose(pinned).joints.shoulderL.distanceTo(new Vector3(...at))).toBeLessThan(1e-6)
+    expect(pinned).toEqual({ ...pose, pelvis: { ...pose.pelvis, pos: pinned.pelvis.pos } })
+    expect(pose.pelvis.pos).toEqual([0.4, 0.6, 0.2])
   })
 })
