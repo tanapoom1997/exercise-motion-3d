@@ -127,6 +127,9 @@ function handRotation(hand: Hand, forearm: Quaternion, side: Side, chest: Quater
 type HandBlend = { from: Hand; to: Hand; mix: number }
 type Hands = Record<Side, HandBlend>
 
+const closed = (hand: Hand) => (hand === 'follow' || hand === 'flat' ? 0 : 1)
+const gripOf = ({ from, to, mix }: HandBlend) => MathUtils.lerp(closed(from), closed(to), mix)
+
 // ---------- ทั้งตัว ----------
 
 function solve(pose: Pose, hands: Hands): SolvedPose {
@@ -158,7 +161,12 @@ function solve(pose: Pose, hands: Hands): SolvedPose {
 
     overreach = Math.max(overreach, arm.overreach, leg.overreach)
   }
-  return { joints: joints as SolvedPose['joints'], rotations: rotations as SolvedPose['rotations'], overreach }
+  return {
+    joints: joints as SolvedPose['joints'],
+    rotations: rotations as SolvedPose['rotations'],
+    grip: { L: gripOf(hands.L), R: gripOf(hands.R) },
+    overreach,
+  }
 }
 
 const handOf = (arm: ArmPose): Hand => arm.hand ?? 'follow'
