@@ -1,0 +1,226 @@
+import {
+  AmbientLight, Box3, BufferAttribute, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
+  PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { CameraView, Exercise } from '../exercises/types'
+import { Figure } from '../figure/Figure'
+import { samplePose } from '../rig/solve'
+import type { Keyframe } from '../rig/types'
+import { fitDistance, motionBounds, viewDirection } from './camera'
+
+const FOV = 28
+/** ใกล้กว่านี้จะเห็นความหยาบของผิวและขอบสี */
+const NEAREST = 1.3
+const FLOOR_RADIUS = 1.9
+const KEY_TURN = Math.PI / 18
+const KEY_ZOOM = 0.9
+
+const themeColor = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+
+/** พื้นวงกลมที่จางหายเข้าหาพื้นหลัง */
+function createFloor(color: Color) {
+  const geometry = new RingGeometry(0, FLOOR_RADIUS, 64, 12).rotateX(-Math.PI / 2)
+  const position = geometry.getAttribute('position')
+  const fade = new Float32Array(position.count * 4).fill(1)
+  for (let i = 0; i < position.count; i++) {
+    const out = Math.hypot(position.getX(i), position.getZ(i)) / FLOOR_RADIUS
+    fade[i * 4 + 3] = Math.max(0, 1 - out) ** 1.5
+  }
+  geometry.setAttribute('color', new BufferAttribute(fade, 4))
+  const floor = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: 1, vertexColors: true, transparent: true }))
+  floor.name = 'floor'
+  floor.receiveShadow = true
+  return floor
+}
+
+const light = (intensity: number, x: number, y: number, z: number) => {
+  const lamp = new DirectionalLight(undefined, intensity)
+  lamp.position.set(x, y, z)
+  return lamp
+}
+
+/**
+ * ฉาก 3D บน `canvas` หนึ่งอัน วาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน และไม่วาดขณะแท็บถูกซ่อน
+ * สร้างไม่ได้จะ throw หลัง `dispose` แล้วใช้ `canvas` เดิมสร้างใหม่ไม่ได้
+ */
+export class Stage {
+  readonly #canvas: HTMLCanvasElement
+  readonly #onContextLost: () => void
+  readonly #renderer: WebGLRenderer
+  readonly #scene = new Scene()
+  readonly #camera = new PerspectiveCamera(FOV, 1, 0.1, 40)
+  readonly #controls: OrbitControls
+  readonly #figure: Figure
+  readonly #floor: Mesh<RingGeometry, MeshStandardMaterial>
+  readonly #rims = new Group()
+  #keyframes: Keyframe[] = []
+  #bounds = new Box3()
+  #time = 0
+  #frame = 0
+  #disposed = false
+
+  constructor(canvas: HTMLCanvasElement, onContextLost: () => void) {
+    this.#canvas = canvas
+    this.#onContextLost = onContextLost
+    this.#renderer = new WebGLRenderer({ canvas, antialias: true })
+    this.#renderer.shadowMap.enabled = true
+
+    const backdrop = new Color(themeColor('--stage'))
+    const prop = new Color(themeColor('--figure-prop'))
+    this.#scene.background = backdrop
+    this.#figure = new Figure({
+      skin: themeColor('--figure-skin'),
+      musclePrimary: themeColor('--muscle-primary'),
+      muscleSecondary: themeColor('--muscle-secondary'),
+      prop,
+    })
+    this.#figure.object.traverse((o) => { o.castShadow = o.receiveShadow = o instanceof Mesh })
+    this.#floor = createFloor(prop)
+    this.#scene.add(this.#figure.object, this.#floor)
+    this.#addLights(backdrop)
+
+    this.#controls = new OrbitControls(this.#camera, canvas)
+    this.#controls.enablePan = false
+    this.#controls.minDistance = NEAREST
+    // หยุดก่อนถึงระดับพื้น กล้องจึงไม่มองทะลุจากใต้พื้น
+    this.#controls.maxPolarAngle = Math.PI / 2 - 0.03
+    this.#controls.addEventListener('change', this.#invalidate)
+
+    canvas.addEventListener('webglcontextlost', this.#handleContextLost)
+    canvas.addEventListener('keydown', this.#handleKey)
+    document.addEventListener('visibilitychange', this.#handleVisibility)
+  }
+
+  #addLights(backdrop: Color) {
+    const key = light(1.9, 1.8, 3.4, 2.2)
+    key.castShadow = true
+    key.shadow.mapSize.set(1024, 1024)
+    key.shadow.radius = 5
+    key.shadow.bias = -0.003
+    key.shadow.normalBias = 0.03
+    Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.4, near: 0.5, far: 8 })
+    key.target.position.set(0, 0.8, 0)
+
+    // ไฟขอบหมุนตามกล้อง ตัวละครจึงแยกจากพื้นหลังเข้มทุกมุม
+    this.#rims.add(light(2.6, -2.4, 2.2, -2.6), light(2, 2.6, 1.6, -2.4), light(0.7, -1.2, 0.8, 3))
+    for (const rim of [...this.#rims.children] as DirectionalLight[]) this.#rims.add(rim.target)
+    this.#scene.add(new AmbientLight(undefined, 0.2), new HemisphereLight(undefined, backdrop, 0.9), key, key.target, this.#rims)
+  }
+
+  setExercise(exercise: Exercise) {
+    const zoom = this.#zoom()
+    this.#keyframes = exercise.keyframes
+    this.#bounds = motionBounds(exercise.keyframes)
+    this.#figure.setProp(exercise.equipment)
+    this.#figure.highlight(exercise.primary, exercise.secondary)
+    this.#place(this.#direction(), zoom)
+    this.setTime(this.#time)
+  }
+
+  /** `t` คือเวลาในรอบ 0–1 */
+  setTime(t: number) {
+    this.#time = t
+    if (this.#keyframes.length > 0) this.#figure.apply(samplePose(this.#keyframes, t))
+    this.#invalidate()
+  }
+
+  /** หันกล้องไปมุมที่กำหนดและเห็นทั้งตัว แม้ผู้ใช้หมุนหรือซูมไว้ */
+  setView(view: CameraView) {
+    this.#place(viewDirection(view), 1)
+  }
+
+  /** ปรับตามขนาดปัจจุบันของ `canvas` โดยคงทิศและระดับการซูม */
+  resize() {
+    const { clientWidth: width, clientHeight: height } = this.#canvas
+    if (width === 0 || height === 0) return
+    const zoom = this.#zoom()
+    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.#renderer.setSize(width, height, false)
+    this.#camera.aspect = width / height
+    this.#camera.updateProjectionMatrix()
+    this.#place(this.#direction(), zoom)
+  }
+
+  /** คืนหน่วยความจำและ WebGL context ทั้งหมด */
+  dispose() {
+    if (this.#disposed) return
+    this.#disposed = true
+    cancelAnimationFrame(this.#frame)
+    // ถอด listener ก่อน เพราะการคืน context ทำให้เกิด webglcontextlost เหมือนกัน
+    this.#canvas.removeEventListener('webglcontextlost', this.#handleContextLost)
+    this.#canvas.removeEventListener('keydown', this.#handleKey)
+    document.removeEventListener('visibilitychange', this.#handleVisibility)
+    this.#controls.dispose()
+    this.#figure.dispose()
+    this.#floor.geometry.dispose()
+    this.#floor.material.dispose()
+    this.#scene.traverse((o) => { if (o instanceof DirectionalLight) o.dispose() })
+    this.#renderer.dispose()
+    if (!this.#renderer.getContext().isContextLost()) this.#renderer.forceContextLoss()
+  }
+
+  // ---------- กล้อง ----------
+
+  #direction() {
+    const direction = this.#camera.position.clone().sub(this.#controls.target)
+    return direction.lengthSq() > 0 ? direction.normalize() : viewDirection('threeQuarter')
+  }
+
+  #fit(direction: Vector3) {
+    return this.#bounds.isEmpty() ? NEAREST : fitDistance(this.#bounds, direction, FOV, this.#camera.aspect)
+  }
+
+  /** ระยะกล้องเทียบกับระยะที่เห็นพอดีทั้งตัว */
+  #zoom() {
+    const distance = this.#camera.position.distanceTo(this.#controls.target)
+    return distance > 0 ? distance / this.#fit(this.#direction()) : 1
+  }
+
+  #place(direction: Vector3, zoom: number) {
+    const fit = this.#fit(direction)
+    this.#controls.maxDistance = Math.max(fit * 1.5, NEAREST)
+    if (!this.#bounds.isEmpty()) this.#bounds.getCenter(this.#controls.target)
+    this.#camera.position.copy(this.#controls.target).addScaledVector(direction, fit * zoom)
+    this.#controls.update()
+    this.#invalidate()
+  }
+
+  readonly #handleKey = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const actions: Record<string, () => void> = {
+      ArrowLeft: () => this.#controls.rotateLeft(KEY_TURN),
+      ArrowRight: () => this.#controls.rotateLeft(-KEY_TURN),
+      ArrowUp: () => this.#controls.rotateUp(KEY_TURN),
+      ArrowDown: () => this.#controls.rotateUp(-KEY_TURN),
+      '+': () => this.#controls.dollyIn(KEY_ZOOM),
+      '=': () => this.#controls.dollyIn(KEY_ZOOM),
+      '-': () => this.#controls.dollyOut(KEY_ZOOM),
+    }
+    const action = actions[event.key]
+    if (!action) return
+    event.preventDefault()
+    action()
+  }
+
+  // ---------- วาด ----------
+
+  readonly #invalidate = () => {
+    if (this.#frame !== 0 || this.#disposed || document.hidden) return
+    this.#frame = requestAnimationFrame(() => {
+      this.#frame = 0
+      this.#rims.rotation.y = this.#controls.getAzimuthalAngle()
+      this.#renderer.render(this.#scene, this.#camera)
+    })
+  }
+
+  readonly #handleVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.#frame)
+      this.#frame = 0
+    } else this.#invalidate()
+  }
+
+  readonly #handleContextLost = () => this.#onContextLost()
+}

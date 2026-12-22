@@ -1,0 +1,56 @@
+import { Box3, MathUtils, Vector3 } from 'three'
+import type { CameraView } from '../exercises/types'
+import { BODY } from '../rig/skeleton'
+import { samplePose } from '../rig/solve'
+import type { Keyframe } from '../rig/types'
+
+const UP = new Vector3(0, 1, 0)
+
+/** ทิศจากตัวละครไปหากล้อง เป็นองศา: หมุนรอบตัวจากด้านหน้าไปทางซ้ายของตัวละคร และความสูง */
+const VIEWS: Record<CameraView, { around: number; above: number }> = {
+  front: { around: 0, above: 6 },
+  threeQuarter: { around: 38, above: 10 },
+  side: { around: 90, above: 6 },
+  back: { around: 180, above: 8 },
+}
+
+export function viewDirection(view: CameraView): Vector3 {
+  const { around, above } = VIEWS[view]
+  return new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - above), MathUtils.degToRad(around))
+}
+
+/** กล่องที่ครอบตัวละครตลอดรอบของท่า โดยพื้นอยู่ที่ y = 0 */
+export function motionBounds(keyframes: Keyframe[]): Box3 {
+  const bounds = new Box3()
+  const samples = 24
+  for (let i = 0; i < samples; i++) {
+    const { joints, rotations } = samplePose(keyframes, i / samples)
+    const crown = new Vector3(0, BODY.head, 0).applyQuaternion(rotations.head).add(joints.head)
+    for (const point of [...Object.values(joints), crown]) bounds.expandByPoint(point)
+  }
+  // ข้อต่ออยู่ในเนื้อ จึงเผื่อความหนาของตัวและความยาวมือ
+  bounds.expandByScalar(0.1)
+  bounds.min.y = 0
+  return bounds
+}
+
+/** ระยะจากกลางกล่องที่เห็นครบทั้งกล่องพอดีจอ `fov` คือมุมแนวตั้งเป็นองศา */
+export function fitDistance(bounds: Box3, direction: Vector3, fov: number, aspect: number): number {
+  const right = UP.clone().cross(direction).normalize()
+  const above = direction.clone().cross(right)
+  const tanY = Math.tan(MathUtils.degToRad(fov / 2))
+  const tanX = tanY * aspect
+  const half = bounds.getSize(new Vector3()).divideScalar(2)
+
+  let distance = 0
+  for (const x of [-half.x, half.x]) {
+    for (const y of [-half.y, half.y]) {
+      for (const z of [-half.z, half.z]) {
+        const corner = new Vector3(x, y, z)
+        const spread = Math.max(Math.abs(corner.dot(right)) / tanX, Math.abs(corner.dot(above)) / tanY)
+        distance = Math.max(distance, spread + corner.dot(direction))
+      }
+    }
+  }
+  return distance
+}
