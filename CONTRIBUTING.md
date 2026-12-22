@@ -21,9 +21,10 @@
    ```
 
 4. Push แล้วเปิด pull request เข้า `main`
-5. รวมแบบ **Squash and merge** แล้วลบ branch
+5. รอ check **Test and build** บน GitHub ผ่าน ถ้าไม่ผ่านจะ merge ไม่ได้
+6. รวมแบบ **Squash and merge** แล้วลบ branch
 
-ห้าม commit หรือ push เข้า `main` โดยตรง
+ห้าม commit หรือ push เข้า `main` โดยตรง GitHub บังคับกติกานี้ด้วย ruleset ของ `main` ส่วนสิ่งที่ check รันอยู่ใน [ci.yml](.github/workflows/ci.yml)
 
 ## ชื่อ branch
 
