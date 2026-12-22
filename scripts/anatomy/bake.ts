@@ -19,7 +19,7 @@ import type { Mesh } from './mesh.ts'
 import { at, createLoader, normalsOf, pick, simplify, smoothstep, vertexCount, weld } from './mesh.ts'
 import type { Anchor, Field, Weights } from './rig.ts'
 import { bind, createWarp, restPositions, sampleSurface, slim, straightenFingers, trunk, weigh } from './rig.ts'
-import { neckShare, outerShell, paintOblique, sculptAbs, sculptBand, sculptFace, sculptLats, splitDeep, tuckGlute } from './sculpt.ts'
+import { neckShare, outerShell, paintOblique, sculptAbs, sculptBand, sculptFace, sculptLats, sculptPelvicFloor, splitDeep, tuckGlute } from './sculpt.ts'
 import type { Paint } from './surface.ts'
 import { grainOf, inflate } from './surface.ts'
 
@@ -114,6 +114,9 @@ parts.push({ name: 'band', ...band,
   }),
 })
 
+const floor = sculptPelvicFloor()
+parts.push({ name: 'pelvicFloor', tissue: 'other', weights: rigid(floor.mesh, 'pelvis'), ...floor })
+
 const skin = load(SKIN)
 const face = sculptFace(simplify(outerShell(skin, (t) => skin.p[skin.i[t] * 3 + 1] > 1.36 && skin.p[skin.i[t] * 3] > -0.02), 9000, 0.0008))
 parts.push({ name: 'face', ...face,
@@ -145,7 +148,7 @@ for (const [anchor, ids] of Object.entries(BONE_PARTS) as [Anchor, string[]][]) 
 
 // ---------- ย้ายเข้าโครง ตัดส่วนที่มองไม่เห็น ----------
 
-const middle = new Set(['abs', 'face', ...[...MIDDLE].map((n) => `FJ${n}`)])
+const middle = new Set(['abs', 'face', 'pelvicFloor', ...[...MIDDLE].map((n) => `FJ${n}`)])
 const placed = parts.map((part) => {
   const p = new Float32Array(part.mesh.p.length)
   part.weights.forEach((w, k) => warp(at(part.mesh, k), w).toArray(p, k * 3))
