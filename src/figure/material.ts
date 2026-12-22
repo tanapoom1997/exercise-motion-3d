@@ -32,16 +32,16 @@ float strands(float rate, float seed) {
 /** สีและความสูงของผิว ใช้ต่อในขั้นคำนวณแสง */
 const SURFACE = /* glsl */ `
 int tissue = int(vPaint.x + 0.5);
-bool isMuscle = tissue <= ${TISSUES.indexOf('other')};
-float coarse = isMuscle ? strands(320.0, 0.0) : 0.5;
-float fine = isMuscle ? strands(900.0, 7.0) : 0.5;
+bool fibrous = tissue <= ${TISSUES.indexOf('tendon')};
+float coarse = fibrous ? strands(320.0, 0.0) : 0.5;
+float fine = fibrous ? strands(900.0, 7.0) : 0.5;
 float grain = coarse * 0.6 + fine * 0.4;
-float tendon = isMuscle ? smoothstep(0.3, 0.7, vPaint.y / 255.0 + (coarse - 0.5) * 0.55) : 0.0;
-vec3 flesh = tints[tissue] * (isMuscle ? 0.62 + 0.76 * grain : 1.0);
+float tendon = fibrous ? smoothstep(0.3, 0.7, vPaint.y / 255.0 + (coarse - 0.5) * 0.55) : 0.0;
+vec3 flesh = tints[tissue] * (fibrous ? 0.62 + 0.76 * grain : 1.0);
 diffuseColor.rgb = mix(flesh, tendonTint * (0.86 + 0.28 * grain), tendon * 0.88);
 float crevice = vPaint.z / 255.0;
 diffuseColor.rgb *= mix(0.16, 1.0, smoothstep(0.02, 0.62, crevice));
-float relief = isMuscle ? grain * mix(0.0011, 0.0004, tendon) : 0.0;
+float relief = fibrous ? grain * mix(0.0011, 0.0004, tendon) : 0.0;
 `
 /** เอียง normal ตามความสูงของเส้นใย แบบเดียวกับ bump map ของ three */
 const BUMP = /* glsl */ `

@@ -106,14 +106,13 @@ export const MUSCLE_PARTS: Entry[] = [
     '1437M': { bulge: 3, tendon: [0.03, 0.22] },
   }),
   ...group('tendon', SHIN, { '1405M': {} }),
-  ...group('tendon', ['pelvis', 'thigh', 'shin'], { '1423M': {} }),
   ...group('other', SHOULDER, { '1500M': { bulge: 3 }, '1508M': { bulge: 1 }, '1507M': { bulge: 4 }, '1488M': {} }),
   ...group('other', GIRDLE, {
     '1506M': {}, '1532M': {}, '1536M': { bulge: 1 }, '1537M': {},
     '1459M': { grain: [0.2, -0.45, 0.85], bulge: 3 },
   }),
   ...group('other', THIGH, {
-    '1438M': { bulge: 3, tendon: [0.05, 0.12] },
+    '1438M': { bulge: 3, tendon: [0.05, 0.36] },
     '1434M': { bulge: 2, tendon: [0.03, 0.14] },
     '1421M': { bulge: 2, tendon: [0.05, 0.3] },
     // สะโพกด้านหน้า ปิดช่องระหว่างหน้าท้องกับต้นขา

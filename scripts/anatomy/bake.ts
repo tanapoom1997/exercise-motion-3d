@@ -19,7 +19,7 @@ import type { Mesh } from './mesh.ts'
 import { at, createLoader, normalsOf, pick, simplify, smoothstep, vertexCount, weld } from './mesh.ts'
 import type { Anchor, Field, Weights } from './rig.ts'
 import { bind, createWarp, restPositions, sampleSurface, slim, straightenFingers, trunk, weigh } from './rig.ts'
-import { outerShell, paintOblique, sculptAbs, sculptFace, sculptLats } from './sculpt.ts'
+import { neckShare, outerShell, paintOblique, sculptAbs, sculptBand, sculptFace, sculptLats, splitDeep, tuckGlute } from './sculpt.ts'
 import type { Paint } from './surface.ts'
 import { grainOf, inflate } from './surface.ts'
 
@@ -72,12 +72,12 @@ for (const { id, tissue, anchors, grain, bulge = 0, tendon } of MUSCLE_PARTS) {
   const mesh = simplify(source, Math.min(3600, Math.max(450, source.i.length / 3 * 0.365)))
   const paint = grainOf(mesh, grain, tendon)
   if (tissue === 'tendon') paint.tendon.fill(1)
-  // แผ่นเอ็นข้างต้นขาต้องลอยเหนือกล้ามเนื้อที่หนาขึ้น
-  if (id === 'FJ1423M') inflate(mesh, 0.0045, { t: paint.t.fill(0.5), tendon: new Float32Array(paint.t.length) })
   if (id === 'FJ1452M') paintOblique(mesh, paint.tendon)
   if (bulge > 0) inflate(mesh, bulge / 1000, paint)
-  const weights = anchors.length === 1 && anchors[0] === 'trunk' ? alongTrunk(mesh) : weigh(mesh, anchors.flatMap(fieldsOf))
-  parts.push({ name: id, mesh, tissue, weights, fiber: paint.fiber, tendon: paint.tendon })
+  if (id === 'FJ1418M') tuckGlute(mesh)
+  const cut = id === 'FJ1418M' ? splitDeep({ mesh, fiber: paint.fiber, tendon: paint.tendon }) : { mesh, fiber: paint.fiber, tendon: paint.tendon, tissue }
+  const weights = anchors.length === 1 && anchors[0] === 'trunk' ? alongTrunk(mesh) : weigh(cut.mesh, anchors.flatMap(fieldsOf))
+  parts.push({ name: id, weights, ...cut })
 }
 const muscle = (id: string) => parts.find((p) => p.name === id)!.mesh
 
@@ -96,9 +96,19 @@ parts.push({ name: 'lats', tissue: 'lats', ...lats,
   }),
 })
 
+const band = sculptBand([...bones('thigh'), ...bones('shin'), ...['FJ1433M', 'FJ1442M', 'FJ1443M', 'FJ1395M', 'FJ1418M', 'FJ1438M'].map(muscle)])
+parts.push({ name: 'band', weights: weigh(band.mesh, (['pelvis', 'thigh', 'shin'] as const).flatMap(fieldsOf)), ...band })
+
 const skin = load(SKIN)
 const face = sculptFace(simplify(outerShell(skin, (t) => skin.p[skin.i[t] * 3 + 1] > 1.36 && skin.p[skin.i[t] * 3] > -0.02), 9000, 0.0008))
-parts.push({ name: 'face', weights: rigid(face.mesh, 'head'), ...face })
+parts.push({ name: 'face', ...face,
+  weights: rigid(face.mesh, 'head').map((_, k): Weights => {
+    const p = at(face.mesh, k)
+    const share = neckShare(p)
+    const { head = 0, ...rest } = trunk(p.y)
+    return { ...Object.fromEntries(Object.entries(rest).map(([bone, x]) => [bone, x * share])), head: 1 - share + head * share }
+  }),
+})
 for (const [tissue, id] of [['eye', EYE.white], ['iris', EYE.iris]] as const) {
   const mesh = simplify(load(id), 400)
   parts.push({ name: tissue, mesh, tissue, weights: rigid(mesh, 'head'), ...plain(mesh) })

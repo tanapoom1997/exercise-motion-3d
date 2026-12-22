@@ -115,6 +115,102 @@ export function paintOblique(m: Mesh, tendon: Float32Array) {
   }
 }
 
+// ---------- แถบเอ็นข้างต้นขา ----------
+
+/** กึ่งกลางแถบ (แกน Z) ไล่จากหน้าแข้งขึ้นไปใต้ปลายกล้ามเนื้อข้างสะโพก */
+const BAND_CENTER: [number, number][] = [[0.335, 0.092], [0.42, 0.086], [0.56, 0.083], [0.67, 0.084], [0.73, 0.068], [0.79, 0.069], [0.85, 0.085]]
+const BAND_HALF: [number, number][] = [[0.335, 0.008], [0.4, 0.012], [0.6, 0.014], [0.67, 0.016], [0.73, 0.042], [0.79, 0.044], [0.85, 0.012]]
+
+/** ต้นฉบับเป็นแผ่นคลุมทั้งสะโพกและข้างต้นขา ซึ่งบังกล้ามเนื้อเกือบหมด จึงปั้นเฉพาะแถบหนาตรงกลาง ปลายบนบานออกคลุมปุ่มกระดูกข้างสะโพก */
+export function sculptBand(under: Mesh[]): Sculpt & { tissue: Tissue[] } {
+  const thigh = bvhOf(merge(under))
+  const [rows, cols] = [64, 16]
+  const [bottom, top] = [BAND_CENTER[0][0], BAND_CENTER.at(-1)![0]]
+  const place = (v: number, u: number) => {
+    const y = lerp(bottom, top, v)
+    return { y, z: curve(BAND_CENTER, y) + (2 * u - 1) * curve(BAND_HALF, y) }
+  }
+  const ray = new Ray(new Vector3(), new Vector3(-1, 0, 0))
+  const out: number[] = []
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    const { y, z } = place(r / rows, c / cols)
+    ray.origin.set(0.4, y, z)
+    out.push(thigh.raycastFirst(ray, 2)?.point.x ?? 0.1)
+  }
+  // ขึงข้ามร่องระหว่างมัด
+  const hits = [...out]
+  hits.forEach((_, k) => {
+    const [r, c] = [Math.floor(k / (cols + 1)), k % (cols + 1)]
+    for (let y = Math.max(0, r - 3); y <= Math.min(rows, r + 3); y++) {
+      for (let x = Math.max(0, c - 2); x <= Math.min(cols, c + 2); x++) out[k] = Math.max(out[k], hits[y * (cols + 1) + x])
+    }
+  })
+  blur(out, rows, cols, 6)
+  const mesh = grid(rows, cols, (v, u) => {
+    const { y, z } = place(v, u)
+    const edge = Math.sqrt(1 - Math.abs(2 * u - 1) ** 3) * smoothstep(0, 0.05, v) * (1 - smoothstep(0.86, 1, v))
+    return new Vector3(out[Math.round(v * rows) * (cols + 1) + Math.round(u * cols)] + lerp(-0.005, 0.0015, edge), y, z)
+  }, true)
+  // ส่วนหลังของปลายบนเป็นกล้ามเนื้อก้นที่ค่อย ๆ กลายเป็นเอ็น
+  const tendon = new Float32Array(vertexCount(mesh))
+  for (let k = 0; k < tendon.length; k++) {
+    const p = at(mesh, k)
+    tendon[k] = 1 - (1 - smoothstep(0.052, 0.068, p.z)) * smoothstep(0.672, 0.695, p.y)
+  }
+  const band = splitTissue({ mesh, fiber: new Float32Array(mesh.p.length), tendon }, (c) => (c.y > 0.66 && c.z < 0.075 ? 'glutes' : 'tendon'))
+  band.tissue.forEach((name, k) => {
+    const p = at(band.mesh, k)
+    band.fiber.set(name === 'glutes' ? [p.z * 0.62 + p.y * 0.2, 0, p.y * -0.62] : [p.z - curve(BAND_CENTER, p.y), 0, p.y], k * 3)
+  })
+  return band
+}
+
+/** กำหนดชนิดผิวทีละสามเหลี่ยม และแยกจุดที่อยู่คร่อมสองชนิด */
+function splitTissue({ mesh, ...paint }: Sculpt, tissueOf: (center: Vector3, normal: Vector3) => Tissue): Sculpt & { tissue: Tissue[] } {
+  const ids = new Map<string, number>()
+  const from: number[] = []
+  const tissue: Tissue[] = []
+  const i = new Uint32Array(mesh.i.length)
+  for (let t = 0; t < i.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((e) => at(mesh, mesh.i[t + e]))
+    const center = a.clone().add(b).add(c).divideScalar(3)
+    const name = tissueOf(center, b.sub(a).cross(c.sub(a)).normalize())
+    for (let e = 0; e < 3; e++) {
+      const key = `${mesh.i[t + e]} ${name}`
+      if (!ids.has(key)) {
+        ids.set(key, ids.size)
+        from.push(mesh.i[t + e])
+        tissue.push(name)
+      }
+      i[t + e] = ids.get(key)!
+    }
+  }
+  const take = (x: Float32Array, size: number) => new Float32Array(from.flatMap((v) => [...x.subarray(v * size, v * size + size)]))
+  return { mesh: { p: take(mesh.p, 3), i }, fiber: take(paint.fiber, 3), tendon: take(paint.tendon, 1), tissue }
+}
+
+const deep = (n: Vector3) => n.z > 0.25 && n.x < 0.6
+
+/** กดขอบหน้าของก้นให้แนบกล้ามเนื้อข้างใต้ ไม่ให้เผยอจนมองลอดได้ */
+export function tuckGlute(mesh: Mesh) {
+  const normal = normalsOf(mesh)
+  const near = neighborsOf(mesh)
+  const n = (k: number) => new Vector3().fromArray(normal, k * 3)
+  let amount = near.map((list, k): number => {
+    const p = at(mesh, k)
+    return p.x > 0.06 && p.y > 0.7 && list.some((j) => deep(n(j))) && !list.every((j) => deep(n(j))) ? 1 : 0
+  })
+  for (let round = 0; round < 3; round++) amount = amount.map((a, k) => Math.max(a, 0.62 * Math.max(0, ...near[k].map((j) => amount[j]))))
+  // เข้าหาแกนสะโพก
+  amount.forEach((a, k) => {
+    const inward = new Vector3(0.07, 0, 0.08).sub(at(mesh, k)).setY(0).normalize()
+    for (let e = 0; e < 3; e++) mesh.p[k * 3 + e] += inward.getComponent(e) * 0.007 * a
+  })
+}
+
+/** ผิวด้านลึกของก้นไม่ใช้สีก้น มิฉะนั้นสีที่เน้นจะลอดช่องขาหนีบมาให้เห็นจากด้านหน้า */
+export const splitDeep = (glute: Sculpt) => splitTissue(glute, (_, normal) => (deep(normal) ? 'other' : 'glutes'))
+
 // ---------- ปีกหลัง ----------
 
 /** จุดเกาะ ไล่จากกลางหลังลงไปขอบกระดูกสะโพก เว้นช่วงเอวไว้ให้เห็นกล้ามเนื้อหลังล่าง */
@@ -213,10 +309,17 @@ const FACE: Record<string, Region> = {
   cheek: { tissue: 'other', across: (p) => Math.atan2(p.y - CORNER.y, Math.hypot(p.x - CORNER.x, p.z - CORNER.z)) * 0.035, along: (p) => p.distanceTo(CORNER) },
   chin: { tissue: 'other', across: (p) => p.x + (1.47 - p.y) * 0.25, along: (p) => p.y },
   nape: { tissue: 'other', across: (p) => p.x, along: (p) => p.y },
+  throat: { tissue: 'other', across: (p) => p.x, along: (p) => p.z - p.y },
 }
+
+/** ระยะใต้แนวขากรรไกร ติดลบคืออยู่บนใบหน้า */
+const underJaw = (p: Vector3) => 1.468 - p.z * 0.24 - p.y
+/** ใต้คางส่วนที่ขยับตามคอ 0 คือแข็งไปกับศีรษะ */
+export const neckShare = (p: Vector3) => smoothstep(0, 0.03, underJaw(p)) * (1 - smoothstep(0.125, 0.16, p.z))
 
 function regionOf(p: Vector3): string {
   const x = Math.abs(p.x)
+  if (underJaw(p) > 0.002 && p.z > 0.05 && p.z < 0.16) return 'throat'
   if (x < 0.013 + (1.53 - p.y) * 0.12 && p.y > 1.484 && p.y < 1.535 && p.z > 0.15) return 'nose'
   if (around(EYE, 1.35, p) < 0.027 && p.z > 0.1) return 'eye'
   if (around(MOUTH, 1.8, p) < 0.0185 && p.z > 0.14) return 'mouth'
@@ -229,12 +332,25 @@ function regionOf(p: Vector3): string {
   return 'cheek'
 }
 
+const EYEBALL = { center: new Vector3(0.029, 1.518, 0.1505), radius: 0.0136 }
+
+/** หย่อนเปลือกตาบนให้คลุมขอบบนของม่านตา ต้นฉบับเบิกตากว้าง */
+function relaxLid(p: Vector3) {
+  const { center, radius } = EYEBALL
+  const near = p.z > 0.135 && p.y > center.y - 0.001 ? 1 - smoothstep(0.009, 0.022, around(center, 1.35, p)) : 0
+  if (near === 0) return p
+  p.y -= 0.0042 * near
+  const out = p.clone().sub(center)
+  if (out.length() < radius) p.copy(center).addScaledVector(out.normalize(), radius)
+  return p
+}
+
 /**
  * ต้นฉบับไม่มีกล้ามเนื้อใบหน้า จึงใช้รูปหน้าจากผิวหนังชุดเดียวกัน แล้วแบ่งเป็นมัดด้วยร่องและแนวเส้นใย
- * ขอบล่างมุดเข้าใต้คอ
+ * คลุมใต้คางลงไปถึงลูกกระเดือก แล้วขอบล่างมุดเข้าใต้คอ
  */
 export function sculptFace(skin: Mesh): (Sculpt & { tissue: Tissue[] }) {
-  const hem = (p: Vector3) => p.y - (1.468 - p.z * 0.24)
+  const hem = (p: Vector3) => p.y - curve([[0.06, 1.4536], [0.125, 1.39]], p.z)
   const corners = (t: number) => [0, 1, 2].map((e) => at(skin, skin.i[t + e]))
   const head = pick(skin, (t) => corners(t).every((p) => hem(p) > -0.004) && corners(t).some((p) => p.x > 0))
   const normal = normalsOf(head)
@@ -248,6 +364,7 @@ export function sculptFace(skin: Mesh): (Sculpt & { tissue: Tissue[] }) {
     const depth = 0.0015 + 0.0016 * border[k] + 0.012 * tuck
     for (let a = 0; a < 3; a++) head.p[k * 3 + a] -= normal[k * 3 + a] * depth
   }
+  for (let k = 0; k < count; k++) relaxLid(at(head, k)).toArray(head.p, k * 3)
   // แยกจุดตามมัด เพราะจุดหนึ่งมีสีได้ชนิดเดียว
   const ids = new Map<string, number>()
   const from: number[] = []

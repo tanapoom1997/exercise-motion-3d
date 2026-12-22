@@ -50,7 +50,7 @@ function surfaceOf(figure: Figure) {
   return (center: Vector3, out: Vector3, from: number, far = from) => {
     const ray = new Ray(center.clone().addScaledVector(out, from), out.clone().negate())
     const hit = bvh.raycastFirst(ray, 2, 0, far)
-    return hit && { radius: from - hit.distance, tissue: TISSUE[hit.face!.a] }
+    return hit && { radius: from - hit.distance, tissue: TISSUE[hit.face!.a], outside: hit.face!.normal.dot(out) > 0 }
   }
 }
 
@@ -190,6 +190,67 @@ describe('ผิวตอนขยับ', () => {
     expect(seen.map((s) => s.tissue)).toEqual(seen.map(() => 'glutes'))
     const steps = seen.slice(1).map((s, i) => Math.abs(s.radius - seen[i].radius))
     expect(Math.max(...steps)).toBeLessThan(0.008)
+  })
+})
+
+describe('ผิวที่เห็นจากภายนอก', () => {
+  const side = new Vector3(1, 0, 0)
+  const front = new Vector3(0, 0, 1)
+  /** ชนิดผิวที่เห็นจากทิศ `out` บนตารางจุดรอบ `center` */
+  const seenFrom = (figure: Figure, center: Vector3, out: Vector3, xs: number[], ys: number[]) => {
+    const surface = surfaceOf(figure)
+    const across = new Vector3(0, 1, 0).cross(out)
+    return ys.map((y) => xs.map((x) => surface(center.clone().addScaledVector(across, x).setY(center.y + y), out, 1, 1.1)?.tissue))
+  }
+  const range = (from: number, to: number, step: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, k) => from + k * step)
+
+  it.each([['ตรง', 0], ['ก้ม', 15], ['เงย', -30]])('ใต้คางปิดสนิทเมื่อคอ%s', (_name, neck) => {
+    const solved = solvePose(stand({ neck }))
+    const surface = surfaceOf(figureOf(solved))
+    const local = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(solved.rotations.head)
+    // กลางพื้นปาก ระหว่างปลายคางกับลูกกระเดือก เริ่มมองใกล้ ๆ เพราะตอนก้มอกอยู่ชิดคาง
+    const holes: string[] = []
+    for (const z of [0.085, 0.1, 0.115]) {
+      for (const x of [0.004, 0.015, 0.028]) {
+        const target = solved.joints.head.clone().add(local(x, -0.045, z))
+        for (const [ox, oy, oz] of [[0, -1, 0.6], [0, -0.5, 1], [0.7, -1, 0.6], [1, -0.4, 0.3]]) {
+          const hit = surface(target, local(ox, oy, oz).normalize(), 0.065, 0.1)
+          if (!hit?.outside) holes.push(`x ${x} z ${z} จาก ${[ox, oy, oz]}`)
+        }
+      }
+    }
+    expect(holes).toEqual([])
+  })
+
+  it('มองจากด้านหน้าไม่เห็นสีของก้นลอดขาหนีบ', () => {
+    const solved = solvePose(stand())
+    const seen = seenFrom(figureOf(solved), solved.joints.hipL.clone().setX(0), front, range(0.02, 0.14, 0.004), range(-0.12, 0.08, 0.004))
+    expect(seen.flat().filter((t) => t === 'glutes')).toEqual([])
+  })
+
+  it('แถบเอ็นข้างต้นขาแคบ และเห็นต้นขาหน้ากับหลังขนาบสองข้าง', () => {
+    const solved = solvePose(stand({}, { kind: 'angles', out: 95, fwd: 0, elbow: 5 }))
+    // แกนขวางของมุมข้างชี้ไปด้านหลัง
+    const rows = seenFrom(figureOf(solved), solved.joints.hipL, side, range(-0.12, 0.12, 0.002), range(-0.3, -0.12, 0.02))
+    for (const row of rows) {
+      const band = row.filter((t) => t === 'tendon').length * 0.002
+      expect(band).toBeGreaterThan(0.015)
+      expect(band).toBeLessThan(0.045)
+      expect(row.indexOf('quads')).toBeGreaterThan(-1)
+      expect(row.indexOf('quads')).toBeLessThan(row.indexOf('tendon'))
+      expect(row.lastIndexOf('hamstrings')).toBeGreaterThan(row.lastIndexOf('tendon'))
+    }
+  })
+
+  it.each([['ยืน', 0], ['ย่อครึ่งทาง', 0.25], ['ย่อสุด', 0.5]])('มุมข้างเห็นก้นคลุมสะโพก ไม่ใช่แผ่นเอ็น: %s', (_name, t) => {
+    const solved = samplePose(squat.keyframes, t)
+    // แขนอยู่คนละฝั่งกับกล้องในท่าย่อ แต่บังสะโพกตอนยืน จึงกางแขนออก
+    const pose = t === 0 ? solvePose(stand({}, { kind: 'angles', out: 95, fwd: 0, elbow: 5 })) : solved
+    const surface = surfaceOf(figureOf(pose))
+    const seen = range(0.06, 0.11, 0.005).flatMap((up) => range(-0.03, 0.03, 0.005).map((back) => surface(
+      new Vector3(0, up, -back).applyQuaternion(pose.rotations.pelvis).add(pose.joints.hipL), side, 1, 1.1)?.tissue))
+    expect(seen.filter((x) => x === 'tendon')).toEqual([])
+    expect(seen.filter((x) => x === 'glutes').length / seen.length).toBeGreaterThan(0.5)
   })
 })
 
