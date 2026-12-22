@@ -1,0 +1,103 @@
+// @vitest-environment node
+import { MathUtils, Vector3 } from 'three'
+import { describe, expect, it } from 'vitest'
+import { Figure } from '../figure/Figure'
+import { JOINTS, SIDES } from '../rig/skeleton'
+import { samplePose } from '../rig/solve'
+import type { SolvedPose } from '../rig/types'
+import { exercises, getExercise } from './index'
+
+/** จำนวนช่วงเวลาที่ตรวจต่อรอบ */
+const STEPS = 120
+const TIMES = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS)
+
+const bendDegrees = (from: Vector3, middle: Vector3, to: Vector3) =>
+  MathUtils.radToDeg(middle.clone().sub(from).angleTo(to.clone().sub(middle)))
+
+it('หาท่าจาก id ได้ และ id ไม่ซ้ำกัน', () => {
+  expect(exercises.length).toBeGreaterThan(0)
+  expect(new Set(exercises.map((e) => e.id)).size).toBe(exercises.length)
+  for (const exercise of exercises) expect(getExercise(exercise.id)).toBe(exercise)
+  expect(getExercise('no-such-exercise')).toBeUndefined()
+})
+
+describe.each(exercises.map((e) => [e.nameEn, e] as const))('%s', (_, exercise) => {
+  const solved = TIMES.map((t) => samplePose(exercise.keyframes, t))
+  const figure = new Figure({ skin: 'white', musclePrimary: 'red', muscleSecondary: 'brown', prop: 'gray' })
+  figure.setProp(exercise.equipment)
+
+  it('keyframe เริ่มที่ 0 จบที่ 1 เรียงเวลา และวนรอบสนิท', () => {
+    const times = exercise.keyframes.map((k) => k.t)
+    expect(times[0]).toBe(0)
+    expect(times.at(-1)).toBe(1)
+    for (let i = 1; i < times.length; i++) expect(times[i]).toBeGreaterThan(times[i - 1])
+    for (const joint of JOINTS) {
+      expect(solved[0].joints[joint].distanceTo(solved[STEPS].joints[joint]), joint).toBeLessThanOrEqual(0.001)
+    }
+  })
+
+  it('แขนขาไปถึงเป้าหมายตลอดรอบ', () => {
+    expect(Math.max(...solved.map((p) => p.overreach))).toBeLessThanOrEqual(0.005)
+  })
+
+  it('ผิวไม่จมพื้น', () => {
+    const lowest = solved.map((pose) => (figure.apply(pose), figure.lowestY()))
+    expect(Math.min(...lowest)).toBeGreaterThanOrEqual(-0.01)
+  })
+
+  it('จุดที่วางพื้นไม่ไถลและแตะพื้นจริง', () => {
+    expect(exercise.contacts.length).toBeGreaterThan(0)
+    for (const { joint, segment, from, to } of exercise.contacts) {
+      const planted = solved.filter((_, i) => TIMES[i] >= from && TIMES[i] <= to)
+      expect(planted.length, `${joint} ไม่มีช่วงให้ตรวจ`).toBeGreaterThan(1)
+      for (const pose of planted) {
+        expect(pose.joints[joint].distanceTo(planted[0].joints[joint]), joint).toBeLessThanOrEqual(0.005)
+        figure.apply(pose)
+        expect(Math.abs(figure.lowestY(segment)), segment).toBeLessThanOrEqual(0.01)
+      }
+    }
+  })
+
+  it('เข่าและศอกงอไม่เกินที่คนทำได้', () => {
+    const bends = (pose: SolvedPose) => SIDES.flatMap((s) => [
+      bendDegrees(pose.joints[`hip${s}`], pose.joints[`knee${s}`], pose.joints[`ankle${s}`]),
+      bendDegrees(pose.joints[`shoulder${s}`], pose.joints[`elbow${s}`], pose.joints[`wrist${s}`]),
+    ])
+    expect(Math.max(...solved.flatMap(bends))).toBeLessThanOrEqual(155)
+  })
+
+  it('ไม่มีข้อต่อใดกระโดดระหว่างช่วงเวลา', () => {
+    for (let i = 1; i <= STEPS; i++) {
+      for (const joint of JOINTS) {
+        const moved = solved[i].joints[joint].distanceTo(solved[i - 1].joints[joint])
+        expect(moved, `${joint} ที่ t=${TIMES[i]}`).toBeLessThanOrEqual(0.12)
+      }
+    }
+  })
+
+  it('คำอธิบายครบ', () => {
+    expect(exercise.steps.length).toBeGreaterThanOrEqual(3)
+    expect(exercise.mistakes.length).toBeGreaterThanOrEqual(2)
+    expect(exercise.breathing.trim()).not.toBe('')
+    expect(exercise.primary.length).toBeGreaterThan(0)
+    expect(exercise.primary.filter((m) => exercise.secondary.includes(m))).toEqual([])
+  })
+
+  it('จังหวะเรียงเวลา เริ่มที่ 0 และมีชื่อทุกจังหวะ', () => {
+    const starts = exercise.phases.map((p) => p.from)
+    expect(starts[0]).toBe(0)
+    for (let i = 1; i < starts.length; i++) expect(starts[i]).toBeGreaterThan(starts[i - 1])
+    expect(starts.at(-1)).toBeLessThan(1)
+    for (const phase of exercise.phases) expect(phase.label.trim()).not.toBe('')
+  })
+
+  it('จำนวนที่แนะนำเพิ่มขึ้นตามระดับและไต่ต่อกันได้', () => {
+    const { none, trained } = exercise.recommended
+    const ladder = [
+      none.beginner, none.intermediate, none.advanced, trained.beginner, trained.intermediate, trained.advanced,
+    ]
+    const volumes = ladder.map(({ sets, amount }) => sets * amount)
+    expect(volumes.every((v) => v > 0)).toBe(true)
+    for (let i = 1; i < volumes.length; i++) expect(volumes[i]).toBeGreaterThanOrEqual(volumes[i - 1])
+  })
+})
