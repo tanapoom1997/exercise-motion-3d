@@ -102,6 +102,12 @@ describe('solvePose', () => {
     expect(joints.ankleL.distanceTo(joints.ballL)).toBeCloseTo(Math.hypot(BODY.ballForward, BODY.ballDown), 6)
   })
 
+  it('บอกระยะที่มือไปไม่ถึงเป้าหมายแม้เป็นแขนข้างเดียว', () => {
+    const reach = BODY.upperArm + BODY.forearm
+    const armR: ArmPose = { kind: 'chest', wrist: [-BODY.shoulderHalf, BODY.shoulderUp, reach + 0.05], pole: [0, -1, 0] }
+    expect(solvePose(stand({ armR })).overreach).toBeCloseTo(0.05, 6)
+  })
+
   it('เข่าชี้ตามทิศที่กำหนดในท่าย่อลึก และแนวเข่าไม่พลิกระหว่างทาง', () => {
     const squat = stand({ pelvis: { pos: [0, 0.42, -0.2], pitch: 35 } })
     const frames: Keyframe[] = [{ t: 0, pose: stand() }, { t: 0.5, pose: squat }, { t: 1, pose: stand() }]
@@ -235,10 +241,9 @@ describe('แขนและมือ', () => {
     expect(rotations.handL.angleTo(rotations.forearmL)).toBeLessThan(1e-6)
   })
 
-  it.each(['gripOver', 'gripUnder'] as const)('%s ไม่เกิด NaN เมื่อปลายแขนขนานแนวไหล่', (hand) => {
+  it.each(['gripOver', 'gripUnder'] as const)('%s เรียงตามปลายแขนเมื่อปลายแขนขนานแนวไหล่', (hand) => {
     const { rotations } = solvePose(stand({}, { kind: 'angles', out: 90, fwd: 0, elbow: 0, hand }))
-    expect(rotations.handL.toArray().every(Number.isFinite)).toBe(true)
-    expect(rotations.handL.length()).toBeCloseTo(1, 6)
+    expect(rotations.handL.angleTo(rotations.forearmL)).toBeLessThan(1e-6)
   })
 })
 
@@ -335,7 +340,7 @@ describe('samplePose', () => {
   })
 
   it('ความเร็วต่อเนื่องที่จุดวนรอบ', () => {
-    const y = pelvisY([pelvisAt(0.6, 0), pelvisAt(0.7, 0.25), pelvisAt(0.5, 0.75), pelvisAt(0.6, 1)])
+    const y = pelvisY([pelvisAt(0.6, 0), pelvisAt(0.7, 0.25), pelvisAt(0.5, 0.5), pelvisAt(0.6, 1)])
     const start = (y(0.0001) - y(0)) / 0.0001
     const end = (y(1) - y(0.9999)) / 0.0001
     expect(start).toBeGreaterThan(0.1)
