@@ -109,4 +109,4 @@ pnpm dev
 
 - [วิธีทำงานร่วมกัน](CONTRIBUTING.md): การแตก branch, commit และ pull request
 - [ดีไซน์](docs/superpowers/specs/2026-12-22-exercise-3d-library-design.md): รายละเอียด ข้อจำกัด และเหตุผลที่เลือกแนวทางนี้
-- [แผนการสร้าง](docs/superpowers/plans/2026-12-22-exercise-3d-library.md): 7 ขั้น โดยหยุดให้ดูหน้าตาตัวละครหลังขั้นที่ 3
+- [แผนการสร้าง](docs/superpowers/plans/2026-12-22-exercise-3d-library.md): ซอยเป็น 15 งานเล็ก ทำและ merge ทีละงาน
