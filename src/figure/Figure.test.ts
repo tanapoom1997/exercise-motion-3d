@@ -85,6 +85,14 @@ describe('ท่าทางของตัวละคร', () => {
     expect(figure.lowestY()).toBeCloseTo(before, 5)
   })
 
+  it('ฝ่าเท้าราบเสมอพื้นตั้งแต่ส้นถึงจมูกเท้า', () => {
+    const figure = figureIn(stand({ pelvis: { pos: [0, STANDING_HIP - 0.02, 0], pitch: 0 } }))
+    const sole = skins(figure, 'footL').flatMap(worldPoints)
+    expect(Math.min(...sole.map((p) => p.y))).toBeGreaterThan(-0.002)
+    const touching = sole.filter((p) => p.y < 0.002).map((p) => p.z)
+    expect(Math.max(...touching) - Math.min(...touching)).toBeGreaterThan(0.12)
+  })
+
   it('ยกส้นเท้าแล้วผิวเท้าไม่จมพื้น และนิ้วเท้ายังแตะพื้น', () => {
     const figure = figureIn(stand({}, armDown(), { ...planted, pitch: 45 }))
     expect(figure.lowestY()).toBeGreaterThan(-0.01)

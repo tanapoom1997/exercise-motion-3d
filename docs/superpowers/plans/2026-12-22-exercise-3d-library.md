@@ -16,7 +16,7 @@
 - ใช้ได้ทั้งมือถือ (กว้างต่ำสุด 360px) และคอม ไม่มีการสมัครสมาชิก ไม่มีเซิร์ฟเวอร์
 - ข้อมูลผู้ใช้เก็บใน localStorage key `exercise-library:v1` เท่านั้น
 - เพิ่มท่าใหม่ได้โดยเพิ่มไฟล์ใน `src/exercises/` และลงทะเบียนใน `index.ts` โดยไม่แก้ระบบแสดงผล
-- Dark Theme ธีมเดียว: สีทุกสีมาจากตัวแปรธีมใน `src/styles.css` (ชื่อตาม shadcn เช่น `--background`, `--primary` และเพิ่ม `--muscle-primary`, `--muscle-secondary`, `--stage`) ห้ามใส่ค่าสีตรงใน component เพื่อให้เพิ่มธีมสว่างภายหลังได้
+- Dark Theme ธีมเดียว: สีทุกสีมาจากตัวแปรธีมใน `src/styles.css` (ชื่อตาม shadcn เช่น `--background`, `--primary` และเพิ่ม `--muscle-primary`, `--muscle-secondary`, `--figure-skin`, `--figure-prop`, `--stage` สีที่ใช้ในฉาก 3D ต้องเป็น `#rrggbb` เพราะ three อ่าน `oklch()` ไม่ได้) ห้ามใส่ค่าสีตรงใน component เพื่อให้เพิ่มธีมสว่างภายหลังได้
 - เลือกไลบรารีที่ frontend ส่วนใหญ่ใช้ก่อนเขียนเอง (ผู้ใช้ขอ) ยกเว้นตัวละครและท่า 3D
 - ใช้ component จาก shadcn/ui ก่อนเขียนเอง และเพิ่มเฉพาะชิ้นที่ใช้จริง
 - ไม่ใช้ไฟล์โมเดลหรือแอนิเมชันจากภายนอก
@@ -96,7 +96,8 @@ type Pose = { pelvis: { pos: Vec3; pitch: number; yaw?: number }; abdomen: numbe
 type Keyframe = { t: number; pose: Pose }      // t 0–1
 type Joint = 'pelvis'|'abdomen'|'chest'|'neck'|'head'|`${'shoulder'|'elbow'|'wrist'|'hip'|'knee'|'ankle'|'ball'}${'L'|'R'}`
 type Segment = 'pelvis'|'abdomen'|'chest'|'neck'|'head'|`${'upperArm'|'forearm'|'hand'|'thigh'|'shin'|'foot'|'toes'}${'L'|'R'}`
-type SolvedPose = { joints: Record<Joint, Vector3>; rotations: Record<Segment, Quaternion>; overreach: number }
+type SolvedPose = { joints: Record<Joint, Vector3>; rotations: Record<Segment, Quaternion>
+  grip: Record<Side, number>; overreach: number }   // grip: 0 แบมือ ถึง 1 กำสนิท
 
 solveTwoBone(root: Vector3, target: Vector3, pole: Vector3, l1: number, l2: number): { mid: Vector3; end: Vector3; overreach: number }
 solvePose(pose: Pose): SolvedPose
@@ -124,7 +125,7 @@ symmetric(half: { arm: ArmPose; leg: LegPose } & Omit<Pose, 'armL'|'armR'|'legL'
 
 **Files:**
 - Create: `src/figure/{sdf,body,Figure,props}.ts`
-- Test: `src/figure/figure.test.ts`
+- Test: `src/figure/{sdf,body,Figure}.test.ts`
 
 **Interfaces:**
 - Consumes: `SolvedPose`, `Segment`
@@ -134,7 +135,9 @@ symmetric(half: { arm: ArmPose; leg: LegPose } & Omit<Pose, 'armL'|'armR'|'legL'
 type Muscle = 'chest'|'shoulders'|'biceps'|'triceps'|'forearms'|'traps'|'lats'|'lowerBack'
             | 'abs'|'obliques'|'glutes'|'quads'|'hamstrings'|'calves'
 type PropKind = 'none' | 'dumbbells' | 'barbell'
-class Figure { readonly object: Group; apply(p: SolvedPose): void
+type FigureColors = { skin; musclePrimary; muscleSecondary; prop: ColorRepresentation }
+// ค่าของ --figure-skin, --muscle-primary, --muscle-secondary, --figure-prop
+class Figure { constructor(colors: FigureColors); readonly object: Group; apply(p: SolvedPose): void
   highlight(primary: Muscle[], secondary: Muscle[]): void; setProp(k: PropKind): void
   lowestY(segment?: Segment): number   // จุดต่ำสุดของผิวจริงหลัง apply
   dispose(): void }
