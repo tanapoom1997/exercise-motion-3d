@@ -85,6 +85,11 @@
 
 .dark {
     --background: #121416;
+    /* สีของฉาก 3D ต้องเป็น #rrggbb เพราะ three อ่าน oklch() ไม่ได้ */
+    --figure-skin: #c9cac7;
+    --figure-prop: #59626b;
+    --muscle-primary: #f2542d;
+    --muscle-secondary: #a8604c;
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
     --card-foreground: oklch(0.985 0 0);

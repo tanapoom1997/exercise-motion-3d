@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { BALL_Y, BODY, JOINTS, SEGMENTS, SIDES, STANDING_HIP } from './skeleton'
 import { mirrorKeyframes, samplePose, solvePose, symmetric } from './solve'
-import type { ArmPose, Joint, Keyframe, Pose, Segment, SolvedPose, Vec3 } from './types'
+import type { ArmPose, Hand, Joint, Keyframe, Pose, Segment, SolvedPose, Vec3 } from './types'
 
 const hanging: ArmPose = { kind: 'angles', out: 5, fwd: 0, elbow: 5 }
 const stand = (over: Partial<Pose> = {}, arm: ArmPose = hanging): Pose => ({
@@ -345,6 +345,41 @@ describe('samplePose', () => {
     const end = (y(1) - y(0.9999)) / 0.0001
     expect(start).toBeGreaterThan(0.1)
     expect(end).toBeCloseTo(start, 2)
+  })
+})
+
+describe('การกำมือ', () => {
+  const holding = (hand: Hand | undefined, other: Hand = 'follow') =>
+    stand({ armL: { ...hanging, hand }, armR: { ...hanging, hand: other } })
+
+  it.each<[Hand | undefined, number]>([
+    ['fist', 1], ['gripOver', 1], ['gripUnder', 1], ['follow', 0], ['flat', 0], [undefined, 0],
+  ])('แบบมือ %s ได้ค่ากำ %i เฉพาะข้างนั้น', (hand, expected) => {
+    expect(solvePose(holding(hand)).grip).toEqual({ L: expected, R: 0 })
+  })
+
+  it('กำและแบมือลื่นตลอดรอบ และถึงค่าเต็มพอดีที่ keyframe', () => {
+    const frames: Keyframe[] = [
+      { t: 0, pose: holding('follow') }, { t: 0.3, pose: holding('fist') }, { t: 1, pose: holding('follow') },
+    ]
+    const grip = (t: number) => samplePose(frames, t).grip.L
+    expect([grip(0), grip(0.3), grip(1)]).toEqual([0, 1, 0])
+    expect(grip(0.15)).toBeCloseTo(0.5, 6)
+    for (let i = 1; i <= 300; i++) {
+      expect(Math.abs(grip(i / 300) - grip((i - 1) / 300))).toBeLessThan(0.02)
+    }
+  })
+
+  it('ไม่คลายมือเมื่อเปลี่ยนระหว่างแบบที่กำอยู่แล้ว', () => {
+    const frames: Keyframe[] = [
+      { t: 0, pose: holding('fist') }, { t: 0.5, pose: holding('gripOver') }, { t: 1, pose: holding('fist') },
+    ]
+    for (let i = 0; i <= 20; i++) expect(samplePose(frames, i / 20).grip.L).toBe(1)
+  })
+
+  it('กลับซ้ายขวาแล้วค่ากำสลับข้าง', () => {
+    const [frame] = mirrorKeyframes([{ t: 0, pose: holding('fist', 'follow') }])
+    expect(solvePose(frame.pose).grip).toEqual({ L: 0, R: 1 })
   })
 })
 

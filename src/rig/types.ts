@@ -72,6 +72,8 @@ export type Segment =
 export type SolvedPose = {
   joints: Record<Joint, Vector3>
   rotations: Record<Segment, Quaternion>
+  /** มือกำแค่ไหน 0 คือแบ 1 คือกำสนิท `fist` และแบบจับบาร์คือกำ แบบอื่นคือแบ */
+  grip: Record<Side, number>
   /** ระยะที่แขนหรือขาไปไม่ถึงเป้าหมาย (เมตร) ใช้ค่ามากสุดของทั้งสี่ข้าง */
   overreach: number
 }
