@@ -169,12 +169,24 @@ function solve(pose: Pose, hands: Hands): SolvedPose {
   }
 }
 
+/** ข้อต่อที่เลื่อนตามสะโพกเสมอ */
+type TrunkJoint = 'pelvis' | 'abdomen' | 'chest' | 'neck' | 'head' | `${'shoulder' | 'hip'}${Side}`
+
 const handOf = (arm: ArmPose): Hand => arm.hand ?? 'follow'
 
 /** แปลงท่าเป็นตำแหน่งข้อต่อและการหมุนของทุกท่อน */
 export function solvePose(pose: Pose): SolvedPose {
   const still = (arm: ArmPose): HandBlend => ({ from: handOf(arm), to: handOf(arm), mix: 0 })
   return solve(pose, { L: still(pose.armL), R: still(pose.armR) })
+}
+
+/**
+ * เลื่อนสะโพกให้ข้อต่อของลำตัวหรือไหล่อยู่ที่ `at` โดยมุมทุกค่าคงเดิม
+ * ใช้กับท่าที่จุดหมุนไม่ใช่สะโพก เช่น ไหล่ที่กดพื้นอยู่ขณะยกสะโพก
+ */
+export function pinJoint(pose: Pose, joint: TrunkJoint, at: Vec3): Pose {
+  const shift = vec(at).sub(solvePose(pose).joints[joint])
+  return { ...pose, pelvis: { ...pose.pelvis, pos: vec(pose.pelvis.pos).add(shift).toArray() } }
 }
 
 // ---------- ผสมระหว่าง keyframe ----------
