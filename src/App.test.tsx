@@ -13,9 +13,23 @@ vi.mock('./viewer/Stage', () => ({
   },
 }))
 
-it('แสดงชื่อเว็บและตัวละครทำสควอต', () => {
+vi.mock('./figure/anatomy', () => ({ loadBody: async () => ({}) }))
+
+it('แสดงชื่อเว็บและตัวละครทำสควอต', async () => {
   render(<App />)
   expect(screen.getByRole('heading', { level: 1, name: 'คลังท่าออกกำลังกาย 3D' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: /สควอต.*Squat/ })).toBeInTheDocument()
-  expect(screen.getByRole('img', { name: /สควอต/ })).toBeInTheDocument()
+  expect(await screen.findByRole('img', { name: /สควอต/ })).toBeInTheDocument()
+})
+
+it('ให้เครดิตโมเดลกายวิภาคตามสัญญาอนุญาต พร้อมลิงก์และบอกว่าดัดแปลง', async () => {
+  render(<App />)
+  await screen.findByRole('img', { name: /สควอต/ })
+  const credit = screen.getByRole('contentinfo')
+  expect(credit).toHaveTextContent('ดัดแปลงจาก')
+  expect(credit).toHaveTextContent(
+    'BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International')
+  expect(screen.getByRole('link', { name: 'BodyParts3D' })).toHaveAttribute('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html')
+  expect(screen.getByRole('link', { name: 'CC Attribution 4.0 International' }))
+    .toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
 })

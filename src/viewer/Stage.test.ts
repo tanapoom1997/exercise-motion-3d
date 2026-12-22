@@ -1,7 +1,9 @@
-import { Color, Mesh, PerspectiveCamera, Scene } from 'three'
-import type { BufferAttribute } from 'three'
+import { Color, Mesh, PerspectiveCamera, Scene, SkinnedMesh } from 'three'
+import type { MeshStandardMaterial } from 'three'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { getExercise } from '../exercises'
+import { TISSUES } from '../figure/parts'
+import { testBody } from '../test/body'
 import { Stage } from './Stage'
 
 /** jsdom ไม่มี WebGL จึงแทนเฉพาะ renderer ส่วนฉาก กล้อง และตัวละครเป็นของจริง */
@@ -23,9 +25,11 @@ vi.mock('three', async (original) => ({
 }))
 
 const THEME = {
-  '--stage': '#101820', '--figure-skin': '#c0c0c0', '--figure-prop': '#506070',
+  '--stage': '#101820', '--figure-muscle': '#906058', '--figure-tendon': '#d8d0c0', '--figure-bone': '#d8c8b0',
+  '--figure-eye': '#282018', '--figure-prop': '#506070',
   '--muscle-primary': '#ff0000', '--muscle-secondary': '#800000',
 }
+const body = await testBody()
 const squat = getExercise('squat')!
 const nextFrame = () => vi.advanceTimersByTime(20)
 const lastRender = () => gl.render.mock.lastCall as [Scene, PerspectiveCamera]
@@ -47,7 +51,7 @@ beforeEach(() => {
   vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(480)
   document.body.append(canvas)
   lost = vi.fn<() => void>()
-  stage = new Stage(canvas, lost)
+  stage = new Stage(canvas, body, lost)
   stage.setExercise(squat)
   stage.resize()
   nextFrame()
@@ -108,12 +112,16 @@ it('หยุดวาดเมื่อแท็บถูกซ่อน แล
 it('ใช้สีจากตัวแปรธีมทั้งพื้นหลังและกล้ามเนื้อที่เน้น', () => {
   const [scene] = lastRender()
   expect(scene.background).toEqual(new Color(THEME['--stage']))
-  const thigh = scene.getObjectByName('thighL')!.getObjectByName('thigh') as Mesh
-  const color = thigh.geometry.getAttribute('color') as BufferAttribute
-  const red = new Color(THEME['--muscle-primary'])
-  const painted = Array.from({ length: color.count }, (_, i) =>
-    Math.abs(color.getX(i) - red.r) + Math.abs(color.getY(i) - red.g) + Math.abs(color.getZ(i) - red.b) < 0.01)
-  expect(painted.filter(Boolean).length).toBeGreaterThan(20)
+  const skin = scene.getObjectByName('body') as SkinnedMesh
+  const shader = { vertexShader: '', fragmentShader: '', uniforms: {} as Record<string, { value: unknown }> }
+  ;(skin.material as MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never)
+  const tint = (name: (typeof TISSUES)[number]) => (shader.uniforms.tints.value as Color[])[TISSUES.indexOf(name)]
+  expect(tint('quads')).toEqual(new Color(THEME['--muscle-primary']))
+  expect(tint('hamstrings')).toEqual(new Color(THEME['--muscle-secondary']))
+  expect(tint('biceps')).toEqual(new Color(THEME['--figure-muscle']))
+  expect(tint('bone')).toEqual(new Color(THEME['--figure-bone']))
+  expect(tint('iris')).toEqual(new Color(THEME['--figure-eye']))
+  expect(shader.uniforms.tendonTint.value).toEqual(new Color(THEME['--figure-tendon']))
 })
 
 it('พื้นจางหายสนิทที่ขอบโดยไม่มีค่าสีเสีย', () => {

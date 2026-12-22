@@ -1,4 +1,4 @@
-import type { Muscle } from '../figure/body'
+import type { Muscle } from '../figure/parts'
 import type { PropKind } from '../figure/props'
 import type { Joint, Keyframe, Segment } from '../rig/types'
 

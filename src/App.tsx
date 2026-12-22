@@ -11,6 +11,14 @@ export function App() {
         </h2>
       </header>
       <ExerciseViewer exercise={squat} />
+      {/* ข้อความเครดิตตามที่เจ้าของข้อมูลกำหนด ห้ามแปลหรือตัด */}
+      <footer className="text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-2">
+        โมเดลกายวิภาคดัดแปลงจาก{' '}
+        <span lang="en">
+          <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/desc.html">BodyParts3D</a>, © The Database Center for Life Science
+          licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC Attribution 4.0 International</a>
+        </span>
+      </footer>
     </main>
   )
 }

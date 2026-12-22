@@ -4,7 +4,7 @@
 
 **Goal:** เว็บคลังท่าออกกำลังกายส่วนตัว 23 ท่าใน 5 หมวด ที่มีตัวละคร 3D ขยับทำท่าให้ดูรอบตัว พร้อมจำนวนที่แนะนำตามระดับผู้ฝึก ท่าโปรด และชุดฝึก
 
-**Architecture:** ท่าแต่ละท่าเป็นข้อมูล keyframe ล้วน ตัวแก้ท่า (pure function) แปลงเวลาเป็นตำแหน่งข้อต่อโดยใช้ IK เพื่อให้มือและเท้าที่วางพื้นไม่ไถล แล้วตัวละครที่ปั้นด้วยโค้ดนำผลไปแสดง หน้าเว็บ React เรียกตัวแสดงผล 3D ผ่าน component เดียว ข้อมูลผู้ใช้อยู่ใน localStorage
+**Architecture:** ท่าแต่ละท่าเป็นข้อมูล keyframe ล้วน ตัวแก้ท่า (pure function) แปลงเวลาเป็นตำแหน่งข้อต่อโดยใช้ IK เพื่อให้มือและเท้าที่วางพื้นไม่ไถล แล้วตัวละครกายวิภาคที่ผูกกับโครงกระดูกของเราเองนำผลไปแสดง หน้าเว็บ React เรียกตัวแสดงผล 3D ผ่าน component เดียว ข้อมูลผู้ใช้อยู่ใน localStorage
 
 **Tech Stack:** React 19.3, Vite 8.4, TypeScript 7.1, Three.js 0.188, Tailwind CSS 4.3 (`@tailwindcss/vite`), shadcn/ui (CLI 4.24, ฐาน `radix-ui` 1.9), lucide-react 1.95, React Router 8.5, Zustand 5.1, Vitest 5.1, Testing Library 16.3 + jsdom, Anuphan (ฟอนต์ไทย ฝังในเว็บ)
 
@@ -16,10 +16,10 @@
 - ใช้ได้ทั้งมือถือ (กว้างต่ำสุด 360px) และคอม ไม่มีการสมัครสมาชิก ไม่มีเซิร์ฟเวอร์
 - ข้อมูลผู้ใช้เก็บใน localStorage key `exercise-library:v1` เท่านั้น
 - เพิ่มท่าใหม่ได้โดยเพิ่มไฟล์ใน `src/exercises/` และลงทะเบียนใน `index.ts` โดยไม่แก้ระบบแสดงผล
-- Dark Theme ธีมเดียว: สีทุกสีมาจากตัวแปรธีมใน `src/styles.css` (ชื่อตาม shadcn เช่น `--background`, `--primary` และเพิ่ม `--muscle-primary`, `--muscle-secondary`, `--figure-skin`, `--figure-prop`, `--stage` สีที่ใช้ในฉาก 3D ต้องเป็น `#rrggbb` เพราะ three อ่าน `oklch()` ไม่ได้) ห้ามใส่ค่าสีตรงใน component เพื่อให้เพิ่มธีมสว่างภายหลังได้
+- Dark Theme ธีมเดียว: สีทุกสีมาจากตัวแปรธีมใน `src/styles.css` (ชื่อตาม shadcn เช่น `--background`, `--primary` และเพิ่ม `--muscle-primary`, `--muscle-secondary`, `--figure-muscle`, `--figure-tendon`, `--figure-bone`, `--figure-eye`, `--figure-prop`, `--stage` สีที่ใช้ในฉาก 3D ต้องเป็น `#rrggbb` เพราะ three อ่าน `oklch()` ไม่ได้) ห้ามใส่ค่าสีตรงใน component เพื่อให้เพิ่มธีมสว่างภายหลังได้
 - เลือกไลบรารีที่ frontend ส่วนใหญ่ใช้ก่อนเขียนเอง (ผู้ใช้ขอ) ยกเว้นตัวละครและท่า 3D
 - ใช้ component จาก shadcn/ui ก่อนเขียนเอง และเพิ่มเฉพาะชิ้นที่ใช้จริง
-- ไม่ใช้ไฟล์โมเดลหรือแอนิเมชันจากภายนอก
+- โมเดลจากภายนอกใช้ได้เฉพาะ `src/figure/anatomy.glb` ซึ่งดัดแปลงจาก BodyParts3D (CC BY 4.0) และต้องแสดงเครดิตบนเว็บเสมอ ไม่ใช้แอนิเมชันจากภายนอก ท่าทุกท่าเขียนเอง
 - ไม่ทำ: เครื่องมือจัดท่าเอง บัญชีผู้ใช้ การซิงก์ โหมดจับเวลาฝึก
 - ทำงานบน branch ตาม [CONTRIBUTING.md](../../../CONTRIBUTING.md) ไม่ทำบน `main` โดยตรง แต่ละ task จบด้วยการรันเทสต์ และส่งงานตามตาราง "ลำดับส่งงาน"
 - Node 26 LTS ระบุใน `.nvmrc` (`26`) และ `engines.node` เป็น `^22.22.2 || ^24.15.0 || >=26.0.0` ตามที่ jsdom, Vitest และ React Router ต้องการ ใช้ pnpm
@@ -38,7 +38,9 @@
 |---|---|
 | `src/rig/types.ts`, `skeleton.ts` | ชนิดข้อมูลท่า และสัดส่วนร่างกาย |
 | `src/rig/ik.ts`, `solve.ts` | แปลงท่าเป็นตำแหน่งข้อต่อ และผสมระหว่าง keyframe |
-| `src/figure/sdf.ts`, `body.ts`, `Figure.ts`, `props.ts` | ปั้นร่างกาย ระบายสีกล้ามเนื้อ และอุปกรณ์ |
+| `src/figure/anatomy.glb`, `anatomy.ts`, `parts.ts` | โมเดลกายวิภาค การโหลด และรายชื่อกล้ามเนื้อกับกระดูก |
+| `src/figure/Figure.ts`, `material.ts`, `props.ts` | ขยับตามท่า ระบายสีกล้ามเนื้อ และอุปกรณ์ |
+| `scripts/anatomy/*` | แปลง BodyParts3D เป็น `anatomy.glb` รันเองเมื่อแก้โมเดล เว็บไม่ได้ใช้ |
 | `src/viewer/Stage.ts`, `ExerciseViewer.tsx`, `thumbnails.ts` | ฉาก กล้อง ปุ่มควบคุม และภาพการ์ด |
 | `src/exercises/<id>.ts`, `index.ts`, `search.ts` | ข้อมูล 23 ท่า และการค้นหา/กรอง |
 | `src/store/storage.ts`, `library.ts` | ที่เก็บข้อมูลที่สลับเป็น API ได้ และระดับผู้ฝึก ท่าโปรด ชุดฝึก โน้ต |
@@ -123,6 +125,8 @@ symmetric(half: { arm: ArmPose; leg: LegPose } & Omit<Pose, 'armL'|'armR'|'legL'
 
 ### Task 2: ตัวละครและกล้ามเนื้อ
 
+> **เปลี่ยนแล้ว:** หลังผู้ใช้เห็นหุ่นปั้นใน Task 3 จึงขอหน้าตาแบบกายวิภาค ตัวละครปัจจุบันมาจาก BodyParts3D ตาม[ดีไซน์](../specs/2026-12-22-exercise-3d-library-design.md#แนวทางที่พิจารณา) `sdf.ts` กับ `body.ts` ถูกลบแล้ว รายละเอียดด้านล่างที่พูดถึงการปั้นด้วย SDF เป็นของรุ่นแรก
+
 **Files:**
 - Create: `src/figure/{sdf,body,Figure,props}.ts`
 - Test: `src/figure/{sdf,body,Figure}.test.ts`
@@ -135,9 +139,10 @@ symmetric(half: { arm: ArmPose; leg: LegPose } & Omit<Pose, 'armL'|'armR'|'legL'
 type Muscle = 'chest'|'shoulders'|'biceps'|'triceps'|'forearms'|'traps'|'lats'|'lowerBack'
             | 'abs'|'obliques'|'glutes'|'quads'|'hamstrings'|'calves'
 type PropKind = 'none' | 'dumbbells' | 'barbell'
-type FigureColors = { skin; musclePrimary; muscleSecondary; prop: ColorRepresentation }
-// ค่าของ --figure-skin, --muscle-primary, --muscle-secondary, --figure-prop
-class Figure { constructor(colors: FigureColors); readonly object: Group; apply(p: SolvedPose): void
+type FigureColors = { muscle; tendon; bone; eye; musclePrimary; muscleSecondary; prop: ColorRepresentation }
+// ค่าของ --figure-muscle, --figure-tendon, --figure-bone, --figure-eye, --muscle-primary, --muscle-secondary, --figure-prop
+loadBody(): Promise<Body>   // โหลดครั้งเดียว ใช้ร่วมกันทุก Figure ล้มเหลวแล้วเรียกใหม่ได้
+class Figure { constructor(colors: FigureColors, body: Body); readonly object: Group; apply(p: SolvedPose): void
   highlight(primary: Muscle[], secondary: Muscle[]): void; setProp(k: PropKind): void
   lowestY(segment?: Segment): number   // จุดต่ำสุดของผิวจริงหลัง apply
   dispose(): void }
@@ -172,7 +177,7 @@ type Exercise = { id: string; nameTh: string; nameEn: string; category: Category
   keyframes: Keyframe[]; phases: Phase[]; contacts: { joint: Joint; segment: Segment; from: number; to: number }[]
   thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: string[] }
 type CameraView = 'front' | 'side' | 'back' | 'threeQuarter'
-class Stage { constructor(canvas: HTMLCanvasElement, onContextLost: () => void); setExercise(e: Exercise): void
+class Stage { constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void); setExercise(e: Exercise): void
   setTime(t: number): void; setView(v: CameraView): void; resize(): void; dispose(): void }
 <ExerciseViewer exercise={Exercise} stance={Stance} onStanceChange={(s: Stance) => void} />   // ปุ่มสลับการ์ดขึ้นเฉพาะหมวดมวยและชกลม
 exercises: Exercise[]; getExercise(id: string): Exercise | undefined

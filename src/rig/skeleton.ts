@@ -1,6 +1,6 @@
 import type { Joint, Segment, Side } from './types'
 
-/** สัดส่วนร่างกาย หน่วยเมตร สูงรวมราว 1.76 ม. */
+/** สัดส่วนร่างกาย หน่วยเมตร ตัวละครที่ใช้สัดส่วนนี้สูงราว 1.72 ม. */
 export const BODY = {
   hipHalf: 0.095,
   pelvisToAbdomen: 0.1,
