@@ -8,6 +8,9 @@ import type { Body } from '../figure/anatomy'
 import type { Figure, FigureColors } from '../figure/Figure'
 import { TISSUES } from '../figure/parts'
 import type { Tissue } from '../figure/parts'
+import { GRIP } from '../figure/props'
+import { sideSign } from '../rig/skeleton'
+import type { Side, SolvedPose } from '../rig/types'
 
 export const COLORS: FigureColors = {
   muscle: '#906058', tendon: '#d8d0c0', bone: '#d8c8b0', eye: '#282018',
@@ -32,3 +35,11 @@ export function posedPoints(figure: Figure): Vector3[] {
 /** ชนิดผิวของแต่ละจุด */
 export const tissuesOf = ({ geometry }: Body): Tissue[] =>
   Array.from({ length: geometry.attributes.paint.count }, (_, k) => TISSUES[geometry.attributes.paint.getX(k)])
+
+/** ปลายคางของตัวละคร วัดจากผิวจริงเทียบกับข้อต่อศีรษะ */
+export const chinOf = ({ joints, rotations }: SolvedPose) =>
+  new Vector3(0, 0, 0.14).applyQuaternion(rotations.head).add(joints.head)
+
+/** กลางกำมือ */
+export const fistOf = ({ joints, rotations }: SolvedPose, side: Side) =>
+  new Vector3(sideSign(side) * GRIP[0], GRIP[1], GRIP[2]).applyQuaternion(rotations[`hand${side}`]).add(joints[`wrist${side}`])

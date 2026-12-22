@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LoaderCircle, Pause, Play, RotateCcw, StepBack, StepForward, Wind } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import type { CameraView, Exercise, Phase } from '../exercises/types'
+import { hasStance, inStance } from '../exercises/stance'
+import type { CameraView, Exercise, Phase, Stance } from '../exercises/types'
 import { loadBody } from '../figure/anatomy'
 import type { Body } from '../figure/anatomy'
 import { Stage } from './Stage'
 
 const SPEEDS = [0.25, 0.5, 1, 1.5]
 const VIEWS: [CameraView, string][] = [['front', 'หน้า'], ['side', 'ข้าง'], ['back', 'หลัง']]
+const STANCES: [Stance, string][] = [['orthodox', 'ถนัดขวา'], ['southpaw', 'ถนัดซ้าย']]
 const BREATH: Record<Phase['breath'], string> = {
   in: 'หายใจเข้า', out: 'หายใจออก', hold: 'กลั้นหายใจ', free: 'หายใจตามปกติ',
 }
@@ -31,9 +33,13 @@ const PROBLEMS = {
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** ตัวละคร 3D ทำท่าวนซ้ำพร้อมปุ่มควบคุม */
-export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
+/** ตัวละคร 3D ทำท่าวนซ้ำพร้อมปุ่มควบคุม ปุ่มสลับการ์ดขึ้นเฉพาะหมวดมวยและชกลม */
+export function ExerciseViewer({ exercise, stance, onStanceChange }: {
+  exercise: Exercise; stance: Stance; onStanceChange: (stance: Stance) => void
+}) {
   const { phases, duration } = exercise
+  // จำไว้ เพราะหน้านี้ render ทุกเฟรม และท่าที่เป็น object ใหม่ทำให้ฉากตั้งท่าใหม่
+  const shown = useMemo(() => inStance(exercise, stance), [exercise, stance])
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [body, setBody] = useState<Body>()
@@ -95,10 +101,10 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
 
   // ลำดับสำคัญ: ตั้งท่าก่อน แล้วจึงจัดกล้องให้พอดีกับท่านั้น
   useEffect(() => {
-    stage.current?.setExercise(exercise)
+    stage.current?.setExercise(shown)
     host.current?.querySelector('canvas')?.setAttribute(
-      'aria-label', `ตัวละคร 3D ทำท่า${exercise.nameTh} ลากหรือกดลูกศรเพื่อหมุน กดบวกหรือลบเพื่อซูม`)
-  }, [exercise, ready])
+      'aria-label', `ตัวละคร 3D ทำท่า${shown.nameTh} ลากหรือกดลูกศรเพื่อหมุน กดบวกหรือลบเพื่อซูม`)
+  }, [shown, ready])
   useEffect(() => stage.current?.setView(camera.view), [camera, ready])
   useEffect(() => stage.current?.setTime(time), [time, ready])
 
@@ -138,12 +144,18 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
         ) : (
           // จอแคบแยกแถวนี้ไว้เหนือภาพ ปุ่มจะได้ไม่บังศีรษะ จอกว้างวางทับมุมภาพที่ว่างอยู่
           <div className="pointer-events-none z-10 flex items-start justify-between gap-3 p-4 sm:absolute sm:inset-x-0 sm:top-0">
-            <div>
+            <div className="relative">
               <p className="text-2xl leading-snug font-semibold sm:text-3xl">{phase.label}</p>
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground sm:text-base">
                 <Wind aria-hidden className="size-4" />
                 <span>{BREATH[phase.breath]}</span>
               </p>
+              {/* ลอยเหนือภาพ แถวนี้จึงสูงเท่าเดิมและภาพไม่ขยับเมื่อเลขขึ้น */}
+              {phase.punch && (
+                <p className="absolute top-full left-0 mt-3 rounded-lg bg-primary px-3 py-1 text-lg font-semibold text-primary-foreground sm:text-xl">
+                  หมัด {phase.punch}
+                </p>
+              )}
             </div>
             <ToggleGroup
               type="single" aria-label="มุมกล้อง" spacing={0} variant="outline"
@@ -169,7 +181,7 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
       {!problem && (
         <div className="flex flex-col gap-3">
           <Timeline phases={phases} time={time} label={phase.label} onSeek={seek} />
-          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 sm:justify-between">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3 sm:justify-between">
             <div className="flex items-center gap-2">
               <Button variant="ghost" className="size-11" aria-label="จังหวะก่อนหน้า" onClick={() => seek(previous.from)}>
                 <StepBack aria-hidden className="size-5" />
@@ -181,6 +193,17 @@ export function ExerciseViewer({ exercise }: { exercise: Exercise }) {
                 <StepForward aria-hidden className="size-5" />
               </Button>
             </div>
+            {hasStance(exercise) && (
+              <ToggleGroup
+                type="single" aria-label="การ์ด" spacing={0} variant="outline"
+                value={stance}
+                onValueChange={(value) => value && onStanceChange(value as Stance)}
+              >
+                {STANCES.map(([value, label]) => (
+                  <ToggleGroupItem key={value} value={value} className={choice}>{label}</ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
             <ToggleGroup
               type="single" aria-label="ความเร็ว" spacing={0} variant="outline"
               value={String(speed)}

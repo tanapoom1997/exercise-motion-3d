@@ -1,27 +1,31 @@
 // @vitest-environment node
 import { Box3, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { getExercise } from '../exercises'
+import { exercises } from '../exercises'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
 import { COLORS, posedPoints, testBody } from '../test/body'
 import { fitDistance, motionBounds, viewDirection } from './camera'
 
-const squat = getExercise('squat')!
+const body = await testBody()
 
 describe('motionBounds', () => {
-  it('ครอบผิวตัวละครตลอดรอบโดยไม่เผื่อเกินครึ่งเมตร', async () => {
-    const bounds = motionBounds(squat.keyframes)
+  it.each(exercises.map((e) => [e.nameEn, e] as const))('ครอบผิวตัวละครตลอดรอบโดยไม่เผื่อเกิน 30 ซม. ต่อด้าน: %s', (_, { keyframes }) => {
+    const bounds = motionBounds(keyframes)
     const actual = new Box3()
-    const figure = new Figure(COLORS, await testBody())
-    for (let t = 0; t <= 1; t += 0.25) {
-      figure.apply(samplePose(squat.keyframes, t))
+    const figure = new Figure(COLORS, body)
+    for (let t = 0; t <= 1; t += 0.125) {
+      figure.apply(samplePose(keyframes, t))
       for (const p of posedPoints(figure)) actual.expandByPoint(p)
     }
-    expect(bounds.max.y).toBeGreaterThanOrEqual(actual.max.y)
-    expect(bounds.max.y).toBeLessThan(2.1)
     expect(bounds.min.y).toBe(0)
-    expect(bounds.max.x).toBeGreaterThan(0.3)
+    for (const axis of ['x', 'y', 'z'] as const) {
+      expect(bounds.max[axis] - actual.max[axis], `max ${axis}`).toBeGreaterThanOrEqual(0)
+      expect(bounds.max[axis] - actual.max[axis], `max ${axis}`).toBeLessThan(0.3)
+      if (axis === 'y') continue
+      expect(actual.min[axis] - bounds.min[axis], `min ${axis}`).toBeGreaterThanOrEqual(0)
+      expect(actual.min[axis] - bounds.min[axis], `min ${axis}`).toBeLessThan(0.3)
+    }
   })
 })
 

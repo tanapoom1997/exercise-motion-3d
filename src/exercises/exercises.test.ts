@@ -7,6 +7,8 @@ import { samplePose } from '../rig/solve'
 import type { SolvedPose } from '../rig/types'
 import { COLORS, testBody } from '../test/body'
 import { exercises, getExercise } from './index'
+import { hasStance, inStance } from './stance'
+import type { Dose } from './types'
 
 const body = await testBody()
 /** จำนวนช่วงเวลาที่ตรวจต่อรอบ */
@@ -23,7 +25,27 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-describe.each(exercises.map((e) => [e.nameEn, e] as const))('%s', (_, exercise) => {
+/** ตาราง "จำนวนที่แนะนำ" ในดีไซน์ เรียงไม่มีพื้นฐานแล้วมีพื้นฐาน จากเริ่มต้นถึงสูง */
+const DOSES: Record<string, string> = {
+  squat: '2×8 2×12 3×12 3×12 3×15 4×20',
+  'push-up': '2×4 2×6 3×8 3×8 3×12 4×15',
+  cross: '2×8 2×12 3×12 3×12 3×20 4×20',
+}
+
+it('จำนวนที่แนะนำตรงกับตารางในดีไซน์', () => {
+  const written = ({ beginner, intermediate, advanced }: Record<'beginner' | 'intermediate' | 'advanced', Dose>) =>
+    [beginner, intermediate, advanced].map(({ sets, amount }) => `${sets}×${amount}`)
+  expect(Object.fromEntries(exercises.map(({ id, recommended }) =>
+    [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
+})
+
+// ท่าที่สลับการ์ดได้ต้องถูกต้องทั้งสองการ์ด
+const cases = exercises.flatMap((e) => [
+  [e.nameEn, e] as const,
+  ...(hasStance(e) ? [[`${e.nameEn} (southpaw)`, inStance(e, 'southpaw')] as const] : []),
+])
+
+describe.each(cases)('%s', (_, exercise) => {
   const solved = TIMES.map((t) => samplePose(exercise.keyframes, t))
   const figure = new Figure(COLORS, body)
   figure.setProp(exercise.equipment)

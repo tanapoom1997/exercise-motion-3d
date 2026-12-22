@@ -1,10 +1,13 @@
 import { Box3, MathUtils, Vector3 } from 'three'
 import type { CameraView } from '../exercises/types'
-import { BODY } from '../rig/skeleton'
+import { BODY, SIDES } from '../rig/skeleton'
 import { samplePose } from '../rig/solve'
 import type { Keyframe } from '../rig/types'
 
 const UP = new Vector3(0, 1, 0)
+
+/** ระยะจากข้อมือถึงโคนนิ้ว (เมตร) */
+const KNUCKLES = 0.1
 
 /** ทิศจากตัวละครไปหากล้อง เป็นองศา: หมุนรอบตัวจากด้านหน้าไปทางซ้ายของตัวละคร และความสูง */
 const VIEWS: Record<CameraView, { around: number; above: number }> = {
@@ -26,9 +29,11 @@ export function motionBounds(keyframes: Keyframe[]): Box3 {
   for (let i = 0; i < samples; i++) {
     const { joints, rotations } = samplePose(keyframes, i / samples)
     const crown = new Vector3(0, BODY.head, 0).applyQuaternion(rotations.head).add(joints.head)
-    for (const point of [...Object.values(joints), crown]) bounds.expandByPoint(point)
+    const knuckles = SIDES.map((s) =>
+      new Vector3(0, -KNUCKLES, 0).applyQuaternion(rotations[`hand${s}`]).add(joints[`wrist${s}`]))
+    for (const point of [...Object.values(joints), crown, ...knuckles]) bounds.expandByPoint(point)
   }
-  // ข้อต่ออยู่ในเนื้อ จึงเผื่อความหนาของตัวและความยาวมือ
+  // ข้อต่ออยู่ในเนื้อ จึงเผื่อความหนาของตัวและความยาวนิ้ว
   bounds.expandByScalar(0.1)
   bounds.min.y = 0
   return bounds
