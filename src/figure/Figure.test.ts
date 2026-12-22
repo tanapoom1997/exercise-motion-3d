@@ -98,8 +98,8 @@ describe('ท่าทางของตัวละคร', () => {
 
   it('ยกส้นเท้าแล้วผิวเท้าไม่จมพื้น และนิ้วเท้ายังแตะพื้น', () => {
     const figure = figureIn(stand({}, armDown(), { ...planted, pitch: 45 }))
-    expect(figure.lowestY()).toBeGreaterThan(-0.012)
-    expect(Math.abs(figure.lowestY('toesL'))).toBeLessThan(0.012)
+    expect(figure.lowestY()).toBeGreaterThan(-0.01)
+    expect(Math.abs(figure.lowestY('toesL'))).toBeLessThan(0.01)
   })
 
   it('ผิวซ้ายขวาสะท้อนกันในท่าสมมาตร', () => {

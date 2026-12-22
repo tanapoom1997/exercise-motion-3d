@@ -69,11 +69,11 @@ const alongTrunk = (mesh: Mesh) => Array.from({ length: vertexCount(mesh) }, (_,
 
 for (const { id, tissue, anchors, grain, bulge = 0, tendon } of MUSCLE_PARTS) {
   const source = load(id)
-  const mesh = simplify(source, Math.min(3600, Math.max(450, source.i.length / 3 * 0.38)))
+  const mesh = simplify(source, Math.min(3600, Math.max(450, source.i.length / 3 * 0.365)))
   const paint = grainOf(mesh, grain, tendon)
   if (tissue === 'tendon') paint.tendon.fill(1)
   // แผ่นเอ็นข้างต้นขาต้องลอยเหนือกล้ามเนื้อที่หนาขึ้น
-  if (id === 'FJ1423M') inflate(mesh, 0.003, { t: paint.t.fill(0.5), tendon: new Float32Array(paint.t.length) })
+  if (id === 'FJ1423M') inflate(mesh, 0.0045, { t: paint.t.fill(0.5), tendon: new Float32Array(paint.t.length) })
   if (id === 'FJ1452M') paintOblique(mesh, paint.tendon)
   if (bulge > 0) inflate(mesh, bulge / 1000, paint)
   const weights = anchors.length === 1 && anchors[0] === 'trunk' ? alongTrunk(mesh) : weigh(mesh, anchors.flatMap(fieldsOf))
