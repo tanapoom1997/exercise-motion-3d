@@ -96,10 +96,10 @@ export class Stage {
   #addLights(backdrop: Color) {
     const key = light(1.9, 1.8, 3.4, 2.2)
     key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
-    key.shadow.radius = 5
+    key.shadow.mapSize.set(2048, 2048)
+    key.shadow.radius = 4
     key.shadow.bias = -0.0006
-    key.shadow.normalBias = 0.008
+    key.shadow.normalBias = 0.012
     Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.4, near: 0.5, far: 8 })
     key.target.position.set(0, 0.8, 0)
 
