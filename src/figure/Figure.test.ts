@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { Box3, BufferAttribute, Color, MathUtils, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
-import { solvePose, symmetric } from '../rig/solve'
+import { squat } from '../exercises/squat'
+import { samplePose, solvePose, symmetric } from '../rig/solve'
 import type { ArmPose, Hand, LegPose, Pose, Segment, SolvedPose } from '../rig/types'
 import { muscleWeight } from '../test/mesh'
 import { FADE, getBody, MUSCLES } from './body'
@@ -190,10 +191,11 @@ describe('ข้อต่อ', () => {
 })
 
 describe('ก้นตอนย่อ', () => {
-  const squatting = [['ครึ่งทาง', 0.72, 25], ['ล่างสุด', 0.475, 38]] as const
+  const squatting = [['ครึ่งทาง', 0.25], ['เกือบสุด', 0.35], ['ล่างสุด', 0.5]] as const
+  const DIRECTIONS = 25
   /** ผิวนอกสุดด้านหลังสะโพก ไล่จากแนวหลังของสะโพกไปแนวหลังของต้นขา `aside` คือเบนออกข้างกี่องศา */
-  const sweep = (height: number, pitch: number, aside: number) => {
-    const solved = solvePose(stand({ pelvis: { pos: [0, height, -0.2], pitch } }))
+  const hipAt = (t: number) => {
+    const solved = samplePose(squat.keyframes, t)
     const figure = new Figure(COLORS)
     figure.apply(solved)
     const meshes = [...skins(figure, 'pelvis'), ...skins(figure, 'thighL')]
@@ -201,25 +203,29 @@ describe('ก้นตอนย่อ', () => {
       new Vector3(0, 0, -1).applyQuaternion(solved.rotations[segment]).setX(0).normalize()
     const [from, to] = [behind('pelvis'), behind('thighL')]
     const hip = solved.joints.hipL
-    return Array.from({ length: 21 }, (_, i) => {
-      const out = from.clone().lerp(to, i / 20).normalize()
+    return (direction: number, aside: number) => {
+      const out = from.clone().lerp(to, direction / (DIRECTIONS - 1)).normalize()
         .multiplyScalar(Math.cos(MathUtils.degToRad(aside))).setX(Math.sin(MathUtils.degToRad(aside)))
-      const [hit] = new Raycaster(hip.clone().addScaledVector(out, 1), out.clone().negate(), 0, 1).intersectObjects(meshes, false)
+      const ray = new Raycaster(hip.clone().addScaledVector(out, 0.2), out.clone().negate(), 0, 0.2)
+      const [hit] = ray.intersectObjects(meshes, false)
       const part = partOf(hit.object as Skin)
       const isGlute = [hit.face!.a, hit.face!.b, hit.face!.c].every((v) =>
         MUSCLES[part.muscle[v]] === 'glutes' && muscleWeight(part, v) > 0.5)
-      return { radius: 1 - hit.distance, isGlute }
-    })
+      return { radius: 0.2 - hit.distance, isGlute }
+    }
   }
+  const everyDirection = Array.from({ length: DIRECTIONS }, (_, i) => i)
 
-  it.each(squatting)('ผิวไม่มีร่องระหว่างสะโพกกับต้นขา: %s', (_name, height, pitch) => {
-    const radii = sweep(height, pitch, 0).map((p) => p.radius)
-    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.014)
+  it.each(squatting)('ผิวไม่มีร่องหรือขั้นระหว่างสะโพกกับต้นขา: %s', (_name, t) => {
+    const surface = hipAt(t)
+    const radii = everyDirection.map((i) => surface(i, 0).radius)
+    expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.005)
   })
 
-  it.each(squatting)('สีก้นต่อเนื่องไปถึงด้านข้างสะโพก: %s', (_name, height, pitch) => {
-    for (const aside of [0, 20, 40]) {
-      expect(sweep(height, pitch, aside).map((p) => p.isGlute), `เบนออก ${aside}°`).not.toContain(false)
+  it.each(squatting)('สีก้นต่อเนื่องไปถึงด้านข้างสะโพกโดยไม่มีสีผิวแทรก: %s', (_name, t) => {
+    const surface = hipAt(t)
+    for (const aside of [0, 25, 50]) {
+      expect(everyDirection.map((i) => surface(i, aside).isGlute), `เบนออก ${aside}°`).not.toContain(false)
     }
   })
 })

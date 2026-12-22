@@ -74,14 +74,29 @@ const WAIST: Vec3 = [0.122, 0.07, 0.09]
 const RIBS: Vec3 = [0.135, 0.075, 0.098]
 const NECK = 0.06
 const SKULL = 0.056
-/** ชิ้นที่ซ้อนกันรอบสะโพกเล็กลงทีละนิด ผิวจึงไม่แย่งกันแสดงจนรอยต่อหยัก */
+/** หัวต้นขาเล็กกว่านี้เล็กน้อย เพราะการหลอมกับแท่งขาทำให้พองขึ้น ถ้าพองพ้นสะโพกจะเห็นรอยต่อ */
 const HIP = 0.083
 const KNEE = 0.053
 /**
- * ก้อนก้นรอบแกนสะโพก รูปเดียวกันทั้งบนสะโพก ต้นขา และชิ้นที่หมุนครึ่งทาง
- * รัศมีรอบแกน X เกือบเท่ากัน เมื่องอสะโพกทั้งสามชิ้นจึงซ้อนเป็นผิวต่อเนื่อง
+ * ก้อนก้นเป็นทรงที่หมุนรอบแกน X ของสะโพก (`hipX`) เฉพาะช่วงมุม `from` ถึง `to` แล้วยุบหายที่ปลาย
+ * มุมเป็นองศาจากด้านหลัง บวกคือขึ้นด้านบน เมื่องอสะโพก ก้อนบนสะโพก ต้นขา และชิ้นที่หมุนครึ่งทาง
+ * จึงซ้อนกันสนิททั้งผิวและขอบสี ไม่ว่าจะงอเท่าไร
  */
-const glute = (hipX: number) => ellipsoid([hipX + 0.006, -0.01, -0.024], [0.079, 0.087, 0.083])
+function glute(hipX: number, from: number, to: number): Shape {
+  const round = ellipsoid([hipX, 0, 0], [0.0815, 0.106, 0.106])
+  const middle = MathUtils.degToRad((from + to) / 2)
+  const half = MathUtils.degToRad((to - from) / 2)
+  return {
+    ...round,
+    distance: (x, y, z) => {
+      const away = Math.abs(Math.atan2(y, -z) - middle)
+      const past = Math.max(0, Math.min(away, 2 * Math.PI - away) - half)
+      // ใกล้แกนหมุนมุมเปลี่ยนเร็ว จึงลดผลลงตามระยะจากแกน ผิวด้านข้างสะโพกจะได้เรียบ
+      const fromAxis = (y * y + z * z) / 0.106 ** 2
+      return round.distance(x, y, z) + 0.05 * past * past * fromAxis
+    },
+  }
+}
 const ANKLE = 0.036
 const SHOULDER = 0.053
 const ELBOW = 0.037
@@ -98,7 +113,7 @@ const torso: PartSpec[] = [
       ellipsoid([0, -0.035, 0.005], [0.06, 0.06, 0.07]),
     ],
     muscles: [
-      ['glutes', ellipsoid([0.068, -0.01, -0.046], [0.071, 0.088, 0.066]), glute(0.095)],
+      ['glutes', ellipsoid([0.055, -0.01, -0.04], [0.055, 0.085, 0.064]), glute(0.095, -75, 25)],
       ['abs', belly([0.03, 0.17, 0.082], [0.012, -0.02, 0.09], 0.034, 0.018)],
       ['obliques', belly([0.108, 0.16, 0.02], [0.105, 0.03, 0.045], 0.032, 0.036)],
       ['lowerBack', belly([0.034, 0.2, -0.074], [0.022, 0.055, -0.078], 0.027, 0.02)],
@@ -250,8 +265,8 @@ const leg: PartSpec[] = [
   {
     name: 'thigh', segment: 'thigh', cell: 0.01, blend: 0.04, groove: 0.014,
     base: [
-      ellipsoid([0, 0, 0], [HIP - 0.003, HIP - 0.003, HIP - 0.003]),
-      roundCone([0.004, 0, 0], [0, -0.42, 0], 0.079, 0.047),
+      ellipsoid([0, 0, 0], [HIP - 0.012, HIP - 0.012, HIP - 0.012]),
+      roundCone([0.004, 0, 0], [0, -0.42, 0], 0.071, 0.047),
       roundCone([-0.022, -0.03, -0.004], [-0.008, -0.27, 0], 0.056, 0.04),
       ellipsoid([0, -0.42, 0], [KNEE, KNEE, KNEE]),
     ],
@@ -263,14 +278,14 @@ const leg: PartSpec[] = [
       ['hamstrings',
         belly([0.022, -0.05, -0.034], [0.026, -0.41, -0.022], 0.038, 0.045),
         belly([-0.016, -0.05, -0.034], [-0.022, -0.41, -0.022], 0.036, 0.045)],
-      ['glutes', glute(0)],
+      ['glutes', glute(0, -25, 85)],
     ],
   },
   {
     // ก้อนก้นช่วงกลาง ปิดร่องระหว่างก้อนบนสะโพกกับบนต้นขาเมื่องอสะโพก
     name: 'glute', segment: 'thigh', cell: 0.009, blend: 0.04, groove: 0.014, halfwayTo: 'pelvis',
-    base: [ellipsoid([0, 0, 0], [HIP - 0.0015, HIP - 0.0015, HIP - 0.0015])],
-    muscles: [['glutes', glute(0)]],
+    base: [ellipsoid([0, 0, 0], [HIP, HIP, HIP])],
+    muscles: [['glutes', glute(0, -60, 60)]],
   },
   {
     name: 'shin', segment: 'shin', cell: 0.009, blend: 0.03, groove: 0.014,
