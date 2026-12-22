@@ -6,7 +6,7 @@ import type { Quaternion, Vector3 } from 'three'
  * มุมทุกค่าเป็นองศา และใช้เครื่องหมายเดียวกันทั้งระบบ
  * - `pitch`, `abdomen`, `chest`, `neck` บวกคือก้มไปข้างหน้า
  * - `yaw`, `twist` บวกคือหันไปทาง +X
- * - `lean` บวกคือเอียงไปทาง +X
+ * - `lean` บวกคือเอียงไปทาง +X ของสะโพก (เท่ากับ +X ของโลกเมื่อ `pelvis.yaw` เป็น 0)
  */
 export type Vec3 = [number, number, number]
 export type Side = 'L' | 'R'
