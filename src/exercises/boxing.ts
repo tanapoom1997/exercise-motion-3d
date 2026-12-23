@@ -36,6 +36,9 @@ export function covering(pose: Pose, side: Side, pole: Vec3 = guard[`arm${side}`
   return { ...pose, [`arm${side}`]: { ...arm, wrist: new Vector3(...arm.wrist).add(moved).toArray(), pole } }
 }
 
+/** มือทั้งสองเลื่อนตามศีรษะ การ์ดจึงปิดคางตลอดที่ตัวขยับ */
+export const covered = (pose: Pose) => covering(covering(pose, 'L'), 'R')
+
 /** ท่าที่หมัดถึงเป้า เลขหมัดตาม `Phase.punch` */
 const HITS: Record<NonNullable<Phase['punch']>, Pose> = {
   // แย็บ: ไหล่หน้ายื่นและยกบังคาง พลิกศอกออกให้ฝ่ามือคว่ำลง
@@ -93,3 +96,74 @@ const HITS: Record<NonNullable<Phase['punch']>, Pose> = {
 
 /** ท่าที่หมัดเบอร์ `n` ถึงเป้า คอมโบใช้ท่าเดียวกับท่าที่สอนทีละหมัด */
 export const punch = (n: NonNullable<Phase['punch']>): Pose => HITS[n]
+
+// ---------- ท่ากลางทางของหมัด ----------
+// ใช้ร่วมกันระหว่างหมวดมวยกับคอมโบ ต่อการ์ดกับท่าสุดแขนตรง ๆ หมัดจะไม่พุ่งตามแนวที่ถูก
+
+export const jabPath = {
+  /** หมัดออกจากคางโดยศอกยังชี้ลงและตามอยู่หลังหมัด */
+  reaching: covering({
+    ...guard,
+    pelvis: { pos: [0.036, 0.84, 0.014], pitch: 5, yaw: -44 },
+    twist: -4, lean: -4,
+    armL: { ...guard.armL, wrist: [0.036, 1.36, 0.575], pole: [0.5, -1, 0] },
+    legR: { ...guard.legR, pitch: 18 },
+  }, 'R'),
+} satisfies Record<string, Pose>
+
+export const crossPath = {
+  /** เท้าหลังและสะโพกหมุนนำ หมัดเพิ่งออกจากคาง */
+  drive: {
+    ...guard,
+    pelvis: { pos: [0.015, 0.84, 0.015], pitch: 5, yaw: -14 },
+    twist: 2,
+    armL: { ...guard.armL, wrist: [0.095, 1.345, 0.38] },
+    armR: { ...guard.armR, wrist: [-0.12, 1.34, 0.4] },
+    legR: { ...guard.legR, pitch: 25, yaw: -28, knee: [-0.35, 0, 1] },
+  },
+  /** หมัดใกล้ถึงเป้า ศอกยังชี้ลงและตามอยู่หลังหมัด จึงพุ่งเป็นเส้นตรงโดยศอกไม่กาง */
+  reaching: {
+    ...guard,
+    pelvis: { pos: [0, 0.837, 0.04], pitch: 6, yaw: 12 },
+    twist: 8,
+    armL: { ...guard.armL, wrist: [0.115, 1.34, 0.41] },
+    armR: { ...guard.armR, wrist: [-0.055, 1.35, 0.67], pole: [-0.55, -1, 0] },
+    legR: { ...guard.legR, pitch: 34, yaw: -12, knee: [-0.1, -0.1, 1] },
+  },
+} satisfies Record<string, Pose>
+
+export const leadHookPath = {
+  /** ย่อและบิดไปทางเท้าหน้าเล็กน้อยเพื่อเก็บแรง หมัดยังอยู่ที่คาง */
+  load: covered({
+    ...guard,
+    pelvis: { pos: [0.045, 0.825, 0.005], pitch: 5, yaw: -28 },
+    legR: { ...guard.legR, pitch: 18 },
+  }),
+  /** เท้าหน้ากับสะโพกเริ่มหมุน ศอกยกขึ้นข้างตัว หมัดอ้อมออกข้าง */
+  swing: covering({
+    ...guard,
+    pelvis: { pos: [0.06, 0.832, 0.005], pitch: 4, yaw: -50 },
+    twist: -3,
+    armL: { ...guard.armL, wrist: [0.2, 1.33, 0.46], pole: [1, -0.45, 0] },
+    legL: { ...guard.legL, pitch: 14, yaw: -40, knee: [-0.6, 0, 1] },
+    legR: { ...guard.legR, pitch: 13, yaw: -54, knee: [-0.8, 0, 1] },
+  }, 'R'),
+  /** หดหมัดเข้าหาคางพร้อมหมุนตัวกลับ */
+  recoil: covering({
+    ...guard,
+    pelvis: { pos: [0.06, 0.84, 0], pitch: 4, yaw: -62 },
+    twist: -4,
+    armL: { ...guard.armL, wrist: [0.06, 1.36, 0.45], pole: [1, -0.4, 0] },
+    legL: { ...guard.legL, pitch: 18, yaw: -48, knee: [-0.8, 0, 1] },
+    legR: { ...guard.legR, pitch: 11, yaw: -55, knee: [-0.85, 0, 1] },
+  }, 'R'),
+  /** ศอกลดลงกลับมาแนบตัว */
+  returning: covering({
+    ...guard,
+    pelvis: { pos: [0.042, 0.843, -0.005], pitch: 4, yaw: -48 },
+    twist: -1,
+    armL: { ...guard.armL, wrist: [0.075, 1.35, 0.385], pole: [0.7, -0.8, 0.05] },
+    legL: { ...guard.legL, pitch: 7, yaw: -31, knee: [-0.45, 0, 1] },
+    legR: { ...guard.legR, pitch: 13, yaw: -52, knee: [-0.7, 0, 1] },
+  }, 'R'),
+} satisfies Record<string, Pose>

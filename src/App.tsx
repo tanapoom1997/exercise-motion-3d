@@ -29,7 +29,7 @@ export function App() {
           {CATEGORIES.filter((c) => exercises.some((e) => e.category === c.id)).map((c) => (
             <ToggleGroupItem
               key={c.id} value={c.id}
-              className="-mb-px h-10 rounded-none border-b-2 border-transparent px-3 text-base text-muted-foreground data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+              className="-mb-px h-10 grow rounded-none border-b-2 border-transparent px-1 text-base text-muted-foreground data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:text-foreground sm:grow-0 sm:px-3"
             >
               {c.nameTh}
             </ToggleGroupItem>

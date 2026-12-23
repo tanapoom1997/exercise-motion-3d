@@ -32,8 +32,8 @@ afterEach(() => {
 it('เรียง 6 ช่วงเวลาของทุกท่าจากมุมหน้า ข้าง และหลัง', async () => {
   const { unmount } = render(<Sheet />)
   expect(TIMES).toHaveLength(6)
-  for (const { nameTh } of exercises) {
-    const section = screen.getByRole('region', { name: new RegExp(nameTh) })
+  for (const { nameTh, nameEn } of exercises) {
+    const section = screen.getByRole('region', { name: `${nameTh} ${nameEn}` })
     for (const view of ['หน้า', 'ข้าง', 'หลัง']) {
       expect(within(section).getAllByRole('img', { name: new RegExp(`^${view} `) })).toHaveLength(6)
     }

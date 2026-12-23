@@ -1,64 +1,25 @@
 // @vitest-environment node
-import { MathUtils, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { Figure } from '../figure/Figure'
 import { BALL_Y, BODY, JOINTS, SIDES } from '../rig/skeleton'
 import { samplePose, solvePose } from '../rig/solve'
-import type { Pose, Side, SolvedPose } from '../rig/types'
-import { chinOf, COLORS, fistOf, gapToPath, knucklesOf, ownersOf, posedPoints, testBody } from '../test/body'
+import type { SolvedPose } from '../rig/types'
+import { chinOf, fistOf } from '../test/body'
+import {
+  clearanceOf, degrees, elbowBend, expectClear, expectHook, expectHookPath, expectKneesOverToes, expectPivot, expectRearDrive,
+  expectSoundTrunk, expectSteadyFists, expectStraight, guarding, hipsFacing, palm, posed, rise, STANCES,
+} from '../test/boxing'
 import { guard, punch } from './boxing'
 import { getExercise } from './index'
 import { inStance } from './stance'
-import type { Stance } from './types'
-
-const body = await testBody()
-const owners = ownersOf(body)
-const figure = new Figure(COLORS, body)
 
 const STEPS = 200
 const TIMES = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS)
-const UP = new Vector3(0, 1, 0)
-const DOWN = new Vector3(0, -1, 0)
-
-const degrees = (a: Vector3, b: Vector3) => MathUtils.radToDeg(a.angleTo(b))
-const elbowBend = ({ joints }: SolvedPose, s: Side) =>
-  degrees(joints[`elbow${s}`].clone().sub(joints[`shoulder${s}`]), joints[`wrist${s}`].clone().sub(joints[`elbow${s}`]))
-const forearm = ({ joints }: SolvedPose, s: Side) => joints[`wrist${s}`].clone().sub(joints[`elbow${s}`])
-/** องศาที่ปลายแขนชี้ขึ้นจากแนวราบ */
-const rise = (pose: SolvedPose, s: Side) => 90 - degrees(forearm(pose, s), UP)
-const palm = ({ rotations }: SolvedPose, s: Side) =>
-  new Vector3(s === 'L' ? -1 : 1, 0, 0).applyQuaternion(rotations[`hand${s}`])
-/** ทิศที่สะโพกหันเมื่อมองจากด้านบน */
-const hipsFacing = ({ rotations }: SolvedPose) => new Vector3(0, 0, 1).applyQuaternion(rotations.pelvis).setY(0)
-/** ระยะจากหมัดถึงคางของท่านั้นเอง เพราะศีรษะขยับแล้วมือต้องตาม */
-const guarding = (pose: SolvedPose, s: Side) => fistOf(pose, s).distanceTo(chinOf(pose))
-
-/** ท่าเดียวตามการ์ดที่เลือก */
-const posed = (pose: Pose, stance: Stance) =>
-  solvePose(inStance({ ...getExercise('cross')!, keyframes: [{ t: 0, pose }] }, stance).keyframes[0].pose)
 
 const PUNCHES = [
   ['jab', 1, 'lead'], ['cross', 2, 'rear'], ['lead-hook', 3, 'lead'],
   ['rear-hook', 4, 'rear'], ['lead-uppercut', 5, 'lead'], ['rear-uppercut', 6, 'rear'],
 ] as const
-const STANCES = [['orthodox', 'L', 'R'], ['southpaw', 'R', 'L']] as const
-
-/** หนึ่งในสี่ของจุดบนผิวก็ห่างกันไม่ถึงเซนติเมตร พอสำหรับวัดระยะและเทสต์ยังเร็ว */
-const verticesOf = (pattern: RegExp) => owners.flatMap((name, k) => (pattern.test(name) ? [k] : [])).filter((_, i) => i % 4 === 0)
-const TRUNK = verticesOf(/^(pelvis|abdomen|chest)$/)
-const HEAD = verticesOf(/^(head|neck)$/)
-const RIGHT_ARM = verticesOf(/^(upperArm|elbowHalf|forearm|forearmTwist|hand|thumb\d|index\d|middle\d|ring\d|little\d)R$/)
-/** ระยะใกล้สุดของแขนท่อนล่างกับหมัดถึงลำตัว ศีรษะ และแขนอีกข้าง */
-function clearanceOf(pose: SolvedPose) {
-  figure.apply(pose)
-  const [trunk, head, rightArm] = [TRUNK, HEAD, RIGHT_ARM].map((vertices) => posedPoints(figure, vertices))
-  const arm = (s: Side) => [pose.joints[`elbow${s}`], pose.joints[`wrist${s}`], knucklesOf(pose, s)]
-  return {
-    trunk: Math.min(...SIDES.map((s) => gapToPath(arm(s), trunk))),
-    head: Math.min(...SIDES.map((s) => gapToPath(arm(s), head))),
-    arms: gapToPath(arm('L'), rightArm),
-  }
-}
 
 it('หมัดตรงใช้ท่าสุดแขนจาก punch(2) และยังเป็นท่าที่ตกลงกันไว้', () => {
   expect(punch(2)).toEqual({
@@ -125,11 +86,7 @@ describe.each(STANCES)('ทุกหมัด %s', (stance, lead, rear) => {
       const from = held[0] - 0.22
       for (let i = 0; i <= 20; i++) {
         const t = from + (i / 20) * 0.6
-        const gap = clearanceOf(samplePose(exercise.keyframes, t))
-        // ปลายแขนหนาราว 4–5 ซม. จากแกน ค่าต่ำสุดของหมัดตรงคือ 7.8 ซม.
-        expect(gap.trunk, `ลำตัว t=${t}`).toBeGreaterThan(0.06)
-        expect(gap.head, `ศีรษะ t=${t}`).toBeGreaterThan(0.06)
-        expect(gap.arms, `แขนอีกข้าง t=${t}`).toBeGreaterThan(0.055)
+        expectClear(samplePose(exercise.keyframes, t), `t=${t}`)
       }
     })
 
@@ -140,42 +97,17 @@ describe.each(STANCES)('ทุกหมัด %s', (stance, lead, rear) => {
       }
     })
 
-    it('เข่าไปทางเดียวกับปลายเท้า', () => {
-      for (const { joints, rotations } of poses) {
-        for (const s of SIDES) {
-          const toes = new Vector3(0, 0, 1).applyQuaternion(rotations[`toes${s}`])
-          const shin = joints[`knee${s}`].clone().sub(joints[`hip${s}`].clone().lerp(joints[`ankle${s}`], 0.5)).setY(0)
-          expect(degrees(shin, toes), s).toBeLessThan(35)
-        }
-      }
-    })
+    it('เข่าไปทางเดียวกับปลายเท้า', () => expectKneesOverToes(poses))
 
-    it('ไม่ยกแขนสูงจนไหล่ของตัวละครเป็นเหลี่ยม และลำตัวไม่เอนหลัง', () => {
-      for (const { joints } of poses) {
-        for (const s of SIDES) {
-          expect(degrees(joints[`elbow${s}`].clone().sub(joints[`shoulder${s}`]), DOWN)).toBeLessThan(120)
-        }
-        expect(joints.neck.z).toBeGreaterThan(joints.pelvis.z)
-      }
-    })
+    it('ไม่ยกแขนสูงจนไหล่ของตัวละครเป็นเหลี่ยม และลำตัวไม่เอนหลัง', () => expectSoundTrunk(poses))
 
     if (hand === 'rear') {
-      it('หมัดมือหลังบิดสะโพกอย่างน้อย 30° และส้นเท้าหลังยกขึ้น', () => {
-        expect(degrees(hipsFacing(start), hipsFacing(hit))).toBeGreaterThanOrEqual(30)
-        expect(hit.joints[`ankle${rear}`].y - BODY.ankleHeight).toBeGreaterThan(0.04)
-        expect(hit.joints[`ankle${rear}`].y).toBeGreaterThan(start.joints[`ankle${rear}`].y + 0.02)
-      })
+      it('หมัดมือหลังบิดสะโพกอย่างน้อย 30° และส้นเท้าหลังยกขึ้น', () => expectRearDrive(start, hit, rear))
     }
 
     if (number === 1) {
       it('แย็บพุ่งตรง: ศอกงอไม่เกิน 15° ข้อมือสูงระดับไหล่ถึงคาง และอยู่หน้าคาง', () => {
-        const wrist = hit.joints[`wrist${hitter}`]
-        expect(elbowBend(hit, hitter)).toBeLessThanOrEqual(15)
-        expect(wrist.y).toBeGreaterThanOrEqual(hit.joints[`shoulder${hitter}`].y - 0.01)
-        expect(wrist.y).toBeLessThanOrEqual(chinOf(hit).y + 0.01)
-        expect(wrist.z - chinOf(hit).z).toBeGreaterThan(0.25)
-        expect(Math.abs(wrist.x - chinOf(hit).x)).toBeLessThan(0.12)
-        expect(degrees(palm(hit, hitter), DOWN)).toBeLessThan(40)
+        expectStraight(hit, hitter, 40)
       })
 
       it('แย็บออกและกลับทางเดียวกัน เป็นเส้นเกือบตรง', () => {
@@ -194,40 +126,14 @@ describe.each(STANCES)('ทุกหมัด %s', (stance, lead, rear) => {
     }
 
     if (number === 3 || number === 4) {
-      /** ทิศที่หมัดฮุกเดิน: จากข้างของมือที่ต่อยเข้าหากลางตัว */
-      const inward = hitter === 'L' ? -1 : 1
-
-      it('ฮุกงอศอกราว 90° ปลายแขนเกือบขนานพื้น ศอกสูงตามหมัด และคว่ำฝ่ามือ', () => {
-        expect(elbowBend(hit, hitter)).toBeGreaterThanOrEqual(70)
-        expect(elbowBend(hit, hitter)).toBeLessThanOrEqual(110)
-        expect(Math.abs(rise(hit, hitter))).toBeLessThan(20)
-        expect(degrees(palm(hit, hitter), DOWN)).toBeLessThan(35)
-        expect(hit.joints[`elbow${hitter}`].y).toBeGreaterThan(hit.joints[`shoulder${hitter}`].y - 0.05)
-        const fist = fistOf(hit, hitter)
-        expect(Math.abs(fist.y - chinOf(hit).y)).toBeLessThan(0.08)
-      })
+      it('ฮุกงอศอกราว 90° ปลายแขนเกือบขนานพื้น ศอกสูงตามหมัด และคว่ำฝ่ามือ', () => expectHook(hit, hitter))
 
       it('หมัดฮุกอ้อมจากข้างเป็นแนวโค้งและหยุดราวกลางตัว ไม่เหวี่ยงเลย', () => {
-        const swing = poses.filter((_, i) => TIMES[i] <= held.at(-1)!)
-        const beside = swing.map((p) => (fistOf(p, hitter).x - chinOf(p).x) * inward)
-        const end = (fistOf(hit, hitter).x - chinOf(hit).x) * inward
-        expect(Math.min(...beside)).toBeLessThan(end - 0.15)
-        expect(Math.max(...poses.map((p) => (fistOf(p, hitter).x - chinOf(p).x) * inward))).toBeLessThan(0.12)
-        expect(Math.abs(end)).toBeLessThan(0.12)
-        const heading = forearm(hit, hitter).setY(0)
-        expect(degrees(heading, new Vector3(inward, 0, 0))).toBeLessThan(40)
-        const [a, b] = [start, hit].map((p) => fistOf(p, hitter))
-        const line = b.clone().sub(a).normalize()
-        const bow = Math.max(...swing.map((p) => fistOf(p, hitter).sub(a).projectOnPlane(line).length()))
-        expect(bow).toBeGreaterThan(0.06)
+        const reached = TIMES.findLastIndex((t) => t <= held.at(-1)!)
+        expectHookPath([...poses.slice(0, reached + 1), hit], poses.slice(reached), hitter)
       })
 
-      it('แรงของฮุกมาจากสะโพกและเท้าข้างเดียวกับหมัดหมุนบนปลายเท้า', () => {
-        expect(degrees(hipsFacing(start), hipsFacing(hit))).toBeGreaterThanOrEqual(30)
-        const heading = (p: SolvedPose) => new Vector3(0, 0, 1).applyQuaternion(p.rotations[`toes${hitter}`]).setY(0)
-        expect(degrees(heading(start), heading(hit))).toBeGreaterThanOrEqual(25)
-        expect(hit.joints[`ankle${hitter}`].y).toBeGreaterThan(start.joints[`ankle${hitter}`].y + 0.02)
-      })
+      it('แรงของฮุกมาจากสะโพกและเท้าข้างเดียวกับหมัดหมุนบนปลายเท้า', () => expectPivot(start, hit, hitter))
     }
 
     if (number === 5 || number === 6) {
@@ -262,17 +168,7 @@ describe.each(STANCES)('ทุกหมัด %s', (stance, lead, rear) => {
       })
     }
 
-    it('หันแขนและมืออย่างต่อเนื่อง ไม่สะบัด', () => {
-      const turns = Array.from({ length: 121 }, (_, i) => {
-        const { rotations } = samplePose(exercise.keyframes, i / 120)
-        return SIDES.map((s) => rotations[`forearm${s}`].clone().invert().multiply(rotations[`hand${s}`]))
-      })
-      turns.forEach((now, i) => now.forEach((q, s) => {
-        expect(MathUtils.radToDeg(2 * Math.acos(Math.min(1, Math.abs(q.w)))), `บิด ${i}`).toBeLessThan(91)
-        if (i > 0) expect(MathUtils.radToDeg(q.angleTo(turns[i - 1][s])), `สะบัด ${i}`).toBeLessThan(20)
-      }))
-      for (const pose of poses) expect(pose.grip).toEqual({ L: 1, R: 1 })
-    })
+    it('หันแขนและมืออย่างต่อเนื่อง ไม่สะบัด', () => expectSteadyFists(exercise.keyframes))
   })
 
   describe('ท่ายืนและตั้งการ์ด', () => {
