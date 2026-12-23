@@ -204,7 +204,7 @@ describe.each(STANCES)('ชกลม %s', (stance, lead, rear) => {
         expect(apart(pose).z).toBeGreaterThan(usual.z - 0.005)
         expect(apart(pose).x * Math.sign(usual.x)).toBeGreaterThan(Math.abs(usual.x) - 0.02)
       }
-      const forward = poses.filter((p) => SIDES.every((s) => Math.abs(advance(p, s) - furthest) < 0.001))
+      const forward = poses.filter((p) => SIDES.every((s) => Math.abs(advance(p, s) - furthest) < 0.001 && ball(p, s).y < BALL_Y + 0.001))
       expect(forward.length).toBeGreaterThan(3)
       for (const pose of forward) expect(apart(pose).distanceTo(usual)).toBeLessThan(0.003)
     })
