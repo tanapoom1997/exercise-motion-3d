@@ -11,6 +11,8 @@ import { getExercise } from './index'
 const body = await testBody()
 const HAND = /^(hand|thumb|index|middle|ring|little)/
 const owners = ownersOf(body)
+/** จุดบนผิวทุกจุดยกเว้นมือ หาไว้ครั้งเดียวเพราะมีแสนกว่าจุด */
+const BODY_SKIN = owners.flatMap((name, k) => (HAND.test(name) ? [] : [k]))
 const STEPS = 32
 const TIMES = Array.from({ length: STEPS }, (_, i) => i / STEPS)
 
@@ -30,7 +32,7 @@ describe.each(CASES)('อุปกรณ์ในท่า %s', (id, hand, palmZ
     for (const t of TIMES) {
       figure.apply(samplePose(keyframes, t))
       const props = propsIn(figure)
-      const skin = posedPoints(figure).filter((_, k) => !HAND.test(owners[k]))
+      const skin = posedPoints(figure, BODY_SKIN)
       for (const prop of props) {
         expect(gapToProp(prop, skin), `${prop.name} ห่างผิว t=${t}`).toBeGreaterThan(0.002)
         expect(Math.min(...propPoints(prop).map((p) => p.y)), `${prop.name} เหนือพื้น t=${t}`).toBeGreaterThan(-0.002)
