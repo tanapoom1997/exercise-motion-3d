@@ -2,6 +2,7 @@ import { cross } from './cross'
 import { gluteBridge } from './glute-bridge'
 import { jumpingJack } from './jumping-jack'
 import { lunge } from './lunge'
+import { mountainClimber } from './mountain-climber'
 import { plank } from './plank'
 import { pushUp } from './push-up'
 import { sitUp } from './sit-up'
@@ -9,6 +10,6 @@ import { squat } from './squat'
 import type { Exercise } from './types'
 
 /** ท่าทั้งหมด เรียงตามหมวดและลำดับในดีไซน์ เพิ่มท่าใหม่โดยสร้างไฟล์ของท่านั้นแล้วใส่ในรายการนี้ */
-export const exercises: Exercise[] = [squat, lunge, pushUp, plank, sitUp, gluteBridge, jumpingJack, cross]
+export const exercises: Exercise[] = [squat, lunge, pushUp, plank, sitUp, gluteBridge, jumpingJack, mountainClimber, cross]
 
 export const getExercise = (id: string): Exercise | undefined => exercises.find((e) => e.id === id)
