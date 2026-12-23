@@ -14,10 +14,11 @@ export type Side = 'L' | 'R'
 /**
  * - `follow` (ค่าเริ่มต้น) มือเรียงตามปลายแขน
  * - `fist` กำหมัด ทิศเดียวกับ `follow` ต่างกันที่รูปมือ
+ * - `fistIn` กำหมัดหันฝ่ามือเข้าหาต้นแขน ใช้กับอัปเปอร์คัต อ้างปลายแขนจึงไม่บิดเกินแม้ลำตัวหันข้าง
  * - `gripOver` คว่ำมือ, `gripUnder` หงายมือ เทียบกับแนวไหล่ ไม่ใช่แกนโลก
  * - `flat` ฝ่ามือวางราบกับพื้น นิ้วชี้ไป +Z
  */
-export type Hand = 'follow' | 'flat' | 'gripOver' | 'gripUnder' | 'fist'
+export type Hand = 'follow' | 'flat' | 'gripOver' | 'gripUnder' | 'fist' | 'fistIn'
 
 export type ArmPose =
   /**

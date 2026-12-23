@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /** ตัวช่วยของเทสต์ตัวละคร อ่านไฟล์โมเดลจริงจากดิสก์ */
 import { readFileSync } from 'node:fs'
-import { MathUtils, Vector3 } from 'three'
+import { Line3, MathUtils, Vector3 } from 'three'
 import type { Mesh, SkinnedMesh } from 'three'
 import { parseBody } from '../figure/anatomy'
 import type { Body } from '../figure/anatomy'
@@ -23,12 +23,12 @@ export const testBody = () => (shared ??= parseBody(readModel()))
 
 export const skinOf = (figure: Figure) => figure.object.getObjectByName('body') as SkinnedMesh
 
-/** ตำแหน่งในฉากของจุดบนผิวทุกจุดหลังขยับตามท่า คิดด้วยสูตรเดียวกับที่ three วาด */
-export function posedPoints(figure: Figure): Vector3[] {
+/** ตำแหน่งในฉากของจุดบนผิวหลังขยับตามท่า คิดด้วยสูตรเดียวกับที่ three วาด ไม่ระบุ `vertices` คือทุกจุด */
+export function posedPoints(figure: Figure, vertices?: number[]): Vector3[] {
   figure.object.updateMatrixWorld(true)
   const skin = skinOf(figure)
-  return Array.from({ length: skin.geometry.attributes.position.count }, (_, k) =>
-    skin.getVertexPosition(k, new Vector3()).applyMatrix4(skin.matrixWorld))
+  const all = vertices ?? Array.from({ length: skin.geometry.attributes.position.count }, (_, k) => k)
+  return all.map((k) => skin.getVertexPosition(k, new Vector3()).applyMatrix4(skin.matrixWorld))
 }
 
 /** ชนิดผิวของแต่ละจุด */
@@ -46,6 +46,21 @@ export const fistOf = gripPoint
 export const raiseOf = ({ joints, rotations }: SolvedPose, side: Side) =>
   MathUtils.radToDeg(joints[`elbow${side}`].clone().sub(joints[`shoulder${side}`])
     .angleTo(new Vector3(0, -1, 0).applyQuaternion(rotations.chest)))
+
+/** โคนนิ้วของหมัด ปลายสุดของแกนที่ใช้วัดว่าแขนชนตัวไหม */
+export const knucklesOf = ({ joints, rotations }: SolvedPose, side: Side) =>
+  new Vector3(0, -0.09, 0).applyQuaternion(rotations[`hand${side}`]).add(joints[`wrist${side}`])
+
+/** ระยะใกล้สุดจากแกนของแขนที่ต่อกันตาม `path` ถึงจุดบนผิว ถ้าน้อยกว่าความหนาของแขนคือจมเข้าไปในผิวนั้น */
+export function gapToPath(path: Vector3[], points: Vector3[]): number {
+  const nearest = new Vector3()
+  let gap = Infinity
+  for (let i = 1; i < path.length; i++) {
+    const line = new Line3(path[i - 1], path[i])
+    for (const point of points) gap = Math.min(gap, line.closestPointToPoint(point, true, nearest).distanceTo(point))
+  }
+  return gap
+}
 
 /** กระดูกที่มีผลกับแต่ละจุดบนผิวมากที่สุด */
 export const ownersOf = ({ geometry, bones }: Body): string[] => {

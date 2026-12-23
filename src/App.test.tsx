@@ -62,14 +62,16 @@ it('แถบท่าเห็นเฉพาะท่าในหมวดท�
   choose('ฟรีเวท')
   expect(namesIn('เลือกท่า')).toEqual(['เดดลิฟต์', 'ไบเซปเคิร์ล', 'โชลเดอร์เพรส'])
   choose('มวย')
-  expect(namesIn('เลือกท่า')).toEqual(['หมัดตรง'])
+  expect(namesIn('เลือกท่า')).toEqual([
+    'ท่ายืนและตั้งการ์ด', 'แย็บ', 'หมัดตรง', 'ฮุกหน้า', 'ฮุกหลัง', 'อัปเปอร์คัตหน้า', 'อัปเปอร์คัตหลัง',
+  ])
 })
 
 it('เปลี่ยนหมวดแล้วเปิดท่าแรกของหมวด ส่วนกดหมวดเดิมซ้ำท่าไม่เปลี่ยน', async () => {
   await open()
   choose('มวย')
-  expect(heading()).toBe('หมัดตรง Cross')
-  expect(screen.getByRole('radio', { name: 'หมัดตรง' })).toBeChecked()
+  expect(heading()).toBe('ท่ายืนและตั้งการ์ด Boxing stance')
+  expect(screen.getByRole('radio', { name: 'ท่ายืนและตั้งการ์ด' })).toBeChecked()
   choose('บอดี้เวท')
   expect(heading()).toBe('สควอต Squat')
   choose('แพลงก์')

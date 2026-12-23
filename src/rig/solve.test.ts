@@ -236,6 +236,18 @@ describe('แขนและมือ', () => {
     }
   })
 
+  it.each([0, -55, 40])('fistIn งอศอกแล้วหันฝ่ามือเข้าหาต้นแขนเสมอ แม้สะโพกหัน %i องศา', (yaw) => {
+    const arm: ArmPose = { kind: 'chest', wrist: [0.05, 0.25, 0.35], pole: [0, -1, 0], hand: 'fistIn' }
+    const solved = solvePose(stand({ pelvis: { pos: [0, 0.9, 0], pitch: 0, yaw } }, arm))
+    for (const s of SIDES) {
+      const [forearm, hand] = [solved.rotations[`forearm${s}`], solved.rotations[`hand${s}`]]
+      expect((forearm.angleTo(hand) * 180) / Math.PI).toBeCloseTo(90, 5)
+      expect(facing(solved, `hand${s}`, Y).distanceTo(facing(solved, `forearm${s}`, Y))).toBeLessThan(1e-6)
+      const upperArm = solved.joints[`shoulder${s}`].clone().sub(solved.joints[`elbow${s}`])
+      expect(palm(solved, s).dot(upperArm.projectOnPlane(facing(solved, `forearm${s}`, Y)).normalize())).toBeCloseTo(1, 5)
+    }
+  })
+
   it.each(['fist', 'follow', undefined] as const)('มือแบบ %s เรียงตามปลายแขน', (hand) => {
     const { rotations } = solvePose(stand({}, { kind: 'angles', out: 30, fwd: 50, elbow: 100, hand }))
     expect(rotations.handL.angleTo(rotations.forearmL)).toBeLessThan(1e-6)
@@ -353,7 +365,7 @@ describe('การกำมือ', () => {
     stand({ armL: { ...hanging, hand }, armR: { ...hanging, hand: other } })
 
   it.each<[Hand | undefined, number]>([
-    ['fist', 1], ['gripOver', 1], ['gripUnder', 1], ['follow', 0], ['flat', 0], [undefined, 0],
+    ['fist', 1], ['fistIn', 1], ['gripOver', 1], ['gripUnder', 1], ['follow', 0], ['flat', 0], [undefined, 0],
   ])('แบบมือ %s ได้ค่ากำ %i เฉพาะข้างนั้น', (hand, expected) => {
     expect(solvePose(holding(hand)).grip).toEqual({ L: expected, R: 0 })
   })

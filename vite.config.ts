@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // เทสต์ที่วัดผิวตัวละครจริงใช้ 1–2 วินาทีในเครื่อง แต่เครื่อง CI ช้ากว่าหลายเท่าและความเร็วไม่คงที่
+    testTimeout: 20_000,
     // worktree ของ Claude Code อยู่ใต้ checkout หลัก เทสต์ในนั้นเป็นของ branch อื่น
     exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
   },
