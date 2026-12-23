@@ -116,7 +116,7 @@ export class Stage {
   setExercise(exercise: Exercise) {
     const zoom = this.#zoom()
     this.#keyframes = exercise.keyframes
-    this.#bounds = motionBounds(exercise.keyframes)
+    this.#bounds = motionBounds(exercise.keyframes, exercise.equipment)
     this.#figure.setProp(exercise.equipment)
     this.#figure.highlight(exercise.primary, exercise.secondary)
     this.#place(this.#direction(), zoom)

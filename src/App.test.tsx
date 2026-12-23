@@ -50,7 +50,7 @@ it('แสดงเฉพาะหมวดที่มีท่า เรีย
   const filled = CATEGORIES.filter(({ id }) => exercises.some((e) => e.category === id))
   expect(filled.length).toBeLessThan(CATEGORIES.length)
   expect(namesIn('เลือกหมวด')).toEqual(filled.map((c) => c.nameTh))
-  expect(namesIn('เลือกหมวด')).toEqual(['บอดี้เวท', 'คาร์ดิโอ', 'มวย'])
+  expect(namesIn('เลือกหมวด')).toEqual(['บอดี้เวท', 'คาร์ดิโอ', 'ฟรีเวท', 'มวย'])
   expect(screen.getByRole('radio', { name: 'บอดี้เวท' })).toBeChecked()
 })
 
@@ -59,6 +59,8 @@ it('แถบท่าเห็นเฉพาะท่าในหมวดท�
   expect(namesIn('เลือกท่า')).toEqual(['สควอต', 'ลันจ์', 'วิดพื้น', 'แพลงก์', 'ซิตอัพ', 'กลูตบริดจ์'])
   choose('คาร์ดิโอ')
   expect(namesIn('เลือกท่า')).toEqual(['จัมปิงแจ็ก', 'เมาน์เทนไคลเมอร์', 'เบอร์พี'])
+  choose('ฟรีเวท')
+  expect(namesIn('เลือกท่า')).toEqual(['เดดลิฟต์', 'ไบเซปเคิร์ล', 'โชลเดอร์เพรส'])
   choose('มวย')
   expect(namesIn('เลือกท่า')).toEqual(['หมัดตรง'])
 })

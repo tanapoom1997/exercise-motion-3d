@@ -4,20 +4,21 @@ import { describe, expect, it } from 'vitest'
 import { exercises } from '../exercises'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
-import { COLORS, posedPoints, testBody } from '../test/body'
+import { COLORS, posedPoints, propPoints, propsIn, testBody } from '../test/body'
 import { fitDistance, motionBounds, viewDirection } from './camera'
 
 const body = await testBody()
 
 describe('motionBounds', () => {
-  it.each(exercises.map((e) => [e.nameEn, e] as const))('ครอบผิวตัวละครตลอดรอบโดยไม่เผื่อเกิน 30 ซม. ต่อด้าน: %s', (_, { keyframes }) => {
-    const bounds = motionBounds(keyframes)
+  it.each(exercises.map((e) => [e.nameEn, e] as const))('ครอบผิวตัวละครและอุปกรณ์ตลอดรอบโดยไม่เผื่อเกิน 30 ซม. ต่อด้าน: %s', (_, { keyframes, equipment }) => {
+    const bounds = motionBounds(keyframes, equipment)
     const actual = new Box3()
     const figure = new Figure(COLORS, body)
+    figure.setProp(equipment)
     // ถี่พอให้เจอจุดสูงสุดของการกระโดด และเยื้องจากเวลาที่ motionBounds ใช้ เพื่อจับช่วงที่กรอบมองข้าม
     for (let i = 0; i < 24; i++) {
       figure.apply(samplePose(keyframes, (i + 0.5) / 24))
-      for (const p of posedPoints(figure)) actual.expandByPoint(p)
+      for (const p of [...posedPoints(figure), ...propsIn(figure).flatMap(propPoints)]) actual.expandByPoint(p)
     }
     expect(bounds.min.y).toBe(0)
     for (const axis of ['x', 'y', 'z'] as const) {

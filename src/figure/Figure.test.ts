@@ -10,21 +10,15 @@ import { squat } from '../exercises/squat'
 import { BALL_Y, SIDES, STANDING_HIP } from '../rig/skeleton'
 import { samplePose, solvePose, symmetric } from '../rig/solve'
 import type { ArmPose, Hand, Joint, LegPose, Pose, SolvedPose } from '../rig/types'
-import { COLORS, posedPoints, skinOf, testBody, tissuesOf } from '../test/body'
+import { COLORS, gapToProp, ownersOf, posedPoints, skinOf, testBody, tissuesOf } from '../test/body'
 import { Figure } from './Figure'
-import { MUSCLES, TISSUES } from './parts'
+import { FINGERS, MUSCLES, TISSUES } from './parts'
 import type { Muscle, Tissue } from './parts'
 
 const body = await testBody()
 const TISSUE = tissuesOf(body)
 const COUNT = TISSUE.length
-/** กระดูกที่มีผลกับแต่ละจุดมากที่สุด */
-const OWNER = Array.from({ length: COUNT }, (_, k) => {
-  const { skinIndex, skinWeight } = body.geometry.attributes
-  const j = [0, 1, 2, 3].reduce((best, i) => (skinWeight.getComponent(k, i) > skinWeight.getComponent(k, best) ? i : best), 0)
-  const { name, side = '' } = body.bones[skinIndex.getComponent(k, j)]
-  return name + side
-})
+const OWNER = ownersOf(body)
 
 const armDown = (hand: Hand = 'follow'): ArmPose => ({ kind: 'angles', out: 8, fwd: 0, elbow: 5, hand })
 const planted: LegPose = { ball: [0.1, BALL_Y, 0.13], pitch: 0, knee: [0, 0, 1] }
@@ -420,6 +414,20 @@ describe('อุปกรณ์', () => {
     }
     // จุดจับอยู่ในอุ้งมือจริง
     SIDES.forEach((s, i) => expect(gripCenter(figure, s).distanceTo(grips[i])).toBeLessThan(0.03))
+  })
+
+  it('ทุกนิ้วโอบด้ามพอดี: แตะด้าม ไม่จมเข้าไปในเนื้อด้าม และไม่ลอยห่าง', () => {
+    const figure = figureIn(holding)
+    figure.setProp('dumbbells')
+    const points = posedPoints(figure)
+    for (const finger of FINGERS) {
+      const gaps = [1, 2, 3].map((k) =>
+        gapToProp(prop(figure, 'dumbbellL') as Mesh, points.filter((_, v) => OWNER[v] === `${finger}${k}L`)))
+      expect(Math.min(...gaps), `${finger} จมด้าม`).toBeGreaterThan(-0.002)
+      expect(Math.min(...gaps), `${finger} แตะด้าม`).toBeLessThan(0.003)
+      // ปลายนิ้วทั้งสี่พับกลับมาหาด้าม
+      if (finger !== 'thumb') expect(gaps[2], `ปลาย ${finger}`).toBeLessThan(0.008)
+    }
   })
 
   it('บาร์เบลตามมือเมื่อเปลี่ยนท่าหลังหยิบ', () => {
