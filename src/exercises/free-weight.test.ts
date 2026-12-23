@@ -39,16 +39,15 @@ describe.each(CASES)('อุปกรณ์ในท่า %s', (id, hand, palmZ
     }
   })
 
-  it('นิ้วโอบด้ามอยู่ทุกช่วง ไม่จมเข้าไปในด้ามจนเห็นได้', () => {
+  it('นิ้วโอบด้ามอยู่ทุกช่วง ไม่จมเข้าไปในด้ามและไม่ลอยห่าง', () => {
     for (const t of [0, 0.25, 0.42]) {
       figure.apply(samplePose(keyframes, t))
       const points = posedPoints(figure)
       const [prop] = propsIn(figure)
       for (const finger of ['thumb', 'index', 'middle', 'ring', 'little']) {
         const gap = gapToProp(prop, points.filter((_, k) => owners[k].startsWith(finger) && owners[k].endsWith('L')))
-        // บาร์ขนานพื้นแต่มือเอนตามแขน นิ้วจึงคลาดจากด้ามได้ไม่กี่มิลลิเมตร
-        expect(gap, `${finger} t=${t}`).toBeGreaterThan(-0.006)
-        expect(gap, `${finger} t=${t}`).toBeLessThan(0.006)
+        expect(gap, `${finger} t=${t}`).toBeGreaterThan(-0.002)
+        expect(gap, `${finger} t=${t}`).toBeLessThan(0.003)
       }
     }
   })

@@ -28,7 +28,7 @@ function press(raise: number, front: number, lean: number): ArmPose {
  * หยุดที่ 155° เพราะผิวไหล่ของโมเดลเริ่มเป็นเหลี่ยมเมื่อยกเกินราว 160° ปลายแขนตั้งต่อขึ้นไปจนแขนเกือบตรง
  */
 const PATH: [raise: number, front: number, lean: number][] = [
-  [48, 38, 0], [68, 34, 0], [88, 27, 0], [108, 18, 1], [126, 8, 2], [142, -2, 3], [155, -10, 4],
+  [36, 40, 0], [56, 37, 0], [77, 31, 0], [98, 22, 0], [118, 12, 1], [137, 1, 3], [155, -10, 4],
 ]
 const poses = PATH.map(([raise, front, lean]) => standing(press(raise, front, lean)))
 /** เดินตาม `path` ตั้งแต่เวลา `from` ถึง `to` */

@@ -25,11 +25,11 @@ it('ข้อมืออยู่เหนือศอกตลอดการ�
   }
 })
 
-it('เริ่มโดยดัมเบลอยู่ระดับไหล่ถึงหู และศอกต่ำกว่าไหล่', () => {
+it('เริ่มโดยดัมเบลอยู่ระดับไหล่ ไม่สูงเลยคาง และศอกต่ำกว่าไหล่', () => {
   const { joints } = bottom
   expect(poses[0].joints.wristL.distanceTo(joints.wristL)).toBeLessThan(0.005)
   expect(fistOf(bottom, 'L').y).toBeGreaterThan(joints.shoulderL.y)
-  expect(fistOf(bottom, 'L').y).toBeLessThan(joints.head.y + 0.1)
+  expect(fistOf(bottom, 'L').y).toBeLessThan(joints.shoulderL.y + 0.13)
   expect(joints.elbowL.y).toBeLessThan(joints.shoulderL.y - 0.05)
 })
 

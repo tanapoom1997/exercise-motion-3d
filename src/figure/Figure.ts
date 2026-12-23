@@ -46,16 +46,22 @@ const SEGMENT_OF: Partial<Record<Bone, string>> = {
 
 /**
  * มุมพับของแต่ละข้อนิ้ว (องศา) มือซ้าย แกน Z ลบคือพับเข้าหาฝ่ามือ มือเปล่ากำสนิทกว่ามือที่จับด้าม
- * `hold` แต่ละนิ้วพับไม่เท่ากัน เพราะโคนนิ้วโค้งเข้าหาข้อมือทางนิ้วก้อย ส่วนด้ามเป็นเส้นตรง
+ * มือที่จับด้ามพับแต่ละนิ้วไม่เท่ากัน เพราะโคนนิ้วโค้งเข้าหาข้อมือทางนิ้วก้อย ส่วนด้ามเป็นเส้นตรง
+ * บาร์เบลขนานพื้นแต่มือเอนตามแขนราว 7° นิ้วจึงพับต่างจากดัมเบลเล็กน้อย
  */
 type Curl = [Vec3, Vec3, Vec3]
 const folded = (a: number, b: number, c: number): Curl => [[0, 0, -a], [0, 0, -b], [0, 0, -c]]
 const FIST = folded(85, 105, 68)
-const CURL: Record<'fist' | 'hold', Record<Finger, Curl>> = {
-  fist: { thumb: [[20, -12, -20], [25, 22, 0], [33, 5, 21]], index: FIST, middle: FIST, ring: FIST, little: FIST },
-  hold: {
-    thumb: [[-4, -10, -20], [54, 10, 0], [19, -13, 9]],
+const THUMB_OVER: Curl = [[-4, -10, -20], [54, 10, 0], [19, -13, 9]]
+const CURL: Record<PropKind, Record<Finger, Curl>> = {
+  none: { thumb: [[20, -12, -20], [25, 22, 0], [33, 5, 21]], index: FIST, middle: FIST, ring: FIST, little: FIST },
+  dumbbells: {
+    thumb: THUMB_OVER,
     index: folded(75, 85, 50), middle: folded(65, 100, 60), ring: folded(43, 104, 50), little: folded(20, 85, 35),
+  },
+  barbell: {
+    thumb: THUMB_OVER,
+    index: folded(80, 80, 55), middle: folded(64, 102, 50), ring: folded(40, 104, 48), little: folded(16, 72, 55),
   },
 }
 
@@ -178,7 +184,7 @@ export class Figure {
   }
 
   #curlFingers() {
-    const curl = CURL[this.#prop === 'none' ? 'fist' : 'hold']
+    const curl = CURL[this.#prop]
     for (const side of SIDES) {
       for (const finger of FINGERS) {
         let parent = `hand${side}`
