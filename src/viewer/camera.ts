@@ -70,6 +70,9 @@ export function motionBounds(keyframes: Keyframe[], equipment: PropKind = 'none'
 const cornersOf = ({ min, max }: Box3) => [min.x, max.x].flatMap((x) =>
   [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))))
 
+/** ถอยกล้องจากระยะพอดีกรอบ ให้มือเท้าไม่ชนขอบภาพ */
+const CARD_SPACE = 1.08
+
 /** ตำแหน่งกล้องที่มองจาก `direction` แล้วท่านิ่งหนึ่งท่าเต็มกรอบและอยู่กลางภาพ */
 export function framePose(pose: SolvedPose, equipment: PropKind, direction: Vector3, fov: number, aspect: number): Vector3 {
   const right = UP.clone().cross(direction).normalize()
@@ -89,7 +92,7 @@ export function framePose(pose: SolvedPose, equipment: PropKind, direction: Vect
   const [across, up] = [fit(right, tanY * aspect), fit(above, tanY)]
   return new Vector3()
     .addScaledVector(right, across.center).addScaledVector(above, up.center)
-    .addScaledVector(direction, Math.max(across.distance, up.distance))
+    .addScaledVector(direction, Math.max(across.distance, up.distance) * CARD_SPACE)
 }
 
 /** ระยะจากกลางกล่องที่เห็นครบทั้งกล่องพอดีจอ `fov` คือมุมแนวตั้งเป็นองศา */

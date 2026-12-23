@@ -265,9 +265,10 @@ describe('ภาพนิ่งสำหรับการ์ด', () => {
       p.project(camera)
       ;[left, right, low, high] = [Math.min(left, p.x), Math.max(right, p.x), Math.min(low, p.y), Math.max(high, p.y)]
     }
-    expect(Math.min(left, low)).toBeGreaterThan(-1)
-    expect(Math.max(right, high)).toBeLessThan(1)
-    expect(Math.max(right - left, high - low) / 2).toBeGreaterThan(0.8)
+    // เหลือที่ว่างรอบตัว มือเท้าจึงไม่ชนขอบการ์ด
+    expect(Math.min(left, low)).toBeGreaterThan(-0.95)
+    expect(Math.max(right, high)).toBeLessThan(0.95)
+    expect(Math.max(right - left, high - low) / 2).toBeGreaterThan(0.75)
     // กลางตัวเยื้องจากกลางภาพได้ไม่เกิน 5% ของความกว้างภาพ
     expect(Math.abs(left + right) / 2).toBeLessThan(0.1)
     expect(Math.abs(low + high) / 2).toBeLessThan(0.1)

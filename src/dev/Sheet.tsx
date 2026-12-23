@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useParams } from 'react-router'
 import { exercises } from '../exercises'
 import type { CameraView } from '../exercises/types'
 import { loadBody } from '../figure/anatomy'
@@ -73,3 +74,6 @@ export function Sheet({ only }: { only?: string }) {
     </main>
   )
 }
+
+/** router เรียกชื่อนี้เมื่อเปิด `#/dev/sheet/:id?` */
+export const Component = () => <Sheet only={useParams().id} />

@@ -77,7 +77,17 @@ describe.each(STANCES)('ชกลม %s', (stance, lead, rear) => {
         expect(hit.end, `หมัด ${hit.n}`).toBeGreaterThan(hit.start)
       }
       expect(exercise.phases.filter((p) => p.punch).every((p) => p.breath === 'out')).toBe(true)
-      expect(hits.some((h) => exercise.thumbT >= h.start && exercise.thumbT <= h.end)).toBe(true)
+    })
+
+    it('ภาพการ์ดเป็นจังหวะที่หมัดถึงเป้า ส่วนคอมโบที่มีการหลบเป็นจุดที่หลบลึกสุด', () => {
+      const slip = exercise.phases.find((p) => p.label.startsWith('หลบ'))
+      if (!slip) {
+        expect(hits.some((h) => exercise.thumbT >= h.start && exercise.thumbT <= h.end)).toBe(true)
+        return
+      }
+      expect(exercise.phases.findLast((p) => p.from <= exercise.thumbT)).toBe(slip)
+      const deepest = Math.min(...poses.map((p) => p.joints.pelvis.y))
+      expect(at(exercise.thumbT).joints.pelvis.y).toBeCloseTo(deepest, 3)
     })
 
     it('หมัดเป็นท่าเดียวกับ punch(n) ของหมวดมวย และผ่านเกณฑ์รูปแขนเดียวกัน', () => {

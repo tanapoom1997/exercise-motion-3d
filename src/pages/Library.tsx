@@ -1,0 +1,198 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { exercises } from '../exercises'
+import { CATEGORIES } from '../exercises/categories'
+import { DIFFICULTY_NAMES, EQUIPMENT_NAMES, MUSCLE_NAMES } from '../exercises/labels'
+import { filterExercises, groupByCategory, NO_FILTERS } from '../exercises/search'
+import type { Filters } from '../exercises/search'
+import { MUSCLES } from '../figure/parts'
+import { useThumbnails } from '../viewer/useThumbnails'
+import type { FromLibrary } from './BackToLibrary'
+import { ExerciseCard } from './ExerciseCard'
+import { readFilters, writeFilters } from './filters'
+import { SITE, useTitle } from './title'
+
+const TRAINED = MUSCLES.filter((m) => exercises.some((e) => e.primary.includes(m) || e.secondary.includes(m)))
+
+export function Library() {
+  const { search } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const filters = useMemo(() => readFilters(params), [params])
+  const groups = useMemo(() => groupByCategory(filterExercises(exercises, filters)), [filters])
+  const shown = useMemo(() => groups.flatMap((g) => g.items), [groups])
+  const { images, failed } = useThumbnails(shown)
+  useTitle()
+
+  // ตัวกรองรองลงมาแทนที่ประวัติเดิม กดย้อนกลับจึงไม่ต้องไล่ทีละตัวอักษรที่พิมพ์
+  const change = (patch: Partial<Filters>) =>
+    setParams(writeFilters({ ...filters, ...patch }), { replace: true, preventScrollReset: true })
+  const from: FromLibrary = { library: search }
+
+  return (
+    <main className="flex flex-1 flex-col">
+      <h1 className="text-muted-foreground">{SITE}</h1>
+      <CategoryBar filters={filters} />
+      <FilterBar filters={filters} found={shown.length} onChange={change} />
+      {shown.length === 0 && <ElsewhereLink filters={filters} />}
+      {groups.map(({ category, items }) => {
+        const { nameTh, goal } = CATEGORIES.find((c) => c.id === category)!
+        return (
+          <section
+            key={category} aria-labelledby={category}
+            className="grid gap-x-8 gap-y-5 pb-14 lg:grid-cols-[11rem_1fr]"
+          >
+            <header className="self-start lg:sticky lg:top-24">
+              <h2 id={category} className="text-2xl font-semibold">{nameTh}</h2>
+              <p className="mt-1 text-balance text-muted-foreground">{goal}</p>
+            </header>
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 xl:grid-cols-4">
+              {items.map((exercise) => (
+                <li key={exercise.id}>
+                  <ExerciseCard
+                    exercise={exercise} image={images.get(exercise.id)} failed={failed}
+                    muscle={filters.muscle} from={from}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </main>
+  )
+}
+
+/** หมวดเป็นตัวเลือกหลัก แต่ละหมวดเป็นลิงก์ที่คงตัวกรองอื่นไว้ จำนวนท่านับตามตัวกรองนั้น */
+function CategoryBar({ filters }: { filters: Filters }) {
+  const bar = useRef<HTMLUListElement>(null)
+  const matching = filterExercises(exercises, { ...filters, category: null })
+  const choices = [{ id: null, nameTh: 'ทั้งหมด' }, ...CATEGORIES].map(({ id, nameTh }) => ({
+    id, nameTh, count: id ? matching.filter((e) => e.category === id).length : matching.length,
+  }))
+
+  // จอแคบเห็นไม่ครบทุกหมวด จึงเลื่อนหมวดที่เลือกมากลางแถบ
+  useLayoutEffect(() => {
+    const [row, chosen] = [bar.current!, bar.current!.querySelector<HTMLElement>('[aria-current]')!]
+    row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2
+  }, [filters.category])
+
+  return (
+    <nav aria-label="หมวด" className="sticky top-0 z-20 -mx-4 bg-background pt-1 sm:-mx-6">
+      <ul
+        ref={bar}
+        className="relative flex gap-5 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:gap-9 sm:px-6"
+      >
+        {choices.map(({ id, nameTh, count }) => (
+          <li key={nameTh} className="shrink-0">
+            <Link
+              to={{ search: writeFilters({ ...filters, category: id }).toString() }}
+              aria-current={id === filters.category ? 'page' : undefined}
+              className="flex h-14 items-center gap-1.5 border-b-3 border-transparent text-xl font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:underline-offset-8 aria-[current]:border-primary aria-[current]:font-semibold aria-[current]:text-foreground sm:h-18 sm:text-3xl"
+            >
+              {nameTh}{' '}
+              <span className="self-start pt-3 text-sm font-normal tabular-nums sm:pt-4">
+                {count}<span className="sr-only"> ท่า</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** ไม่พบในหมวดที่เลือก แต่หมวดอื่นมีท่าที่ตรง */
+function ElsewhereLink({ filters }: { filters: Filters }) {
+  const everywhere = { ...filters, category: null }
+  const found = filterExercises(exercises, everywhere).length
+  if (found === 0) return null
+  return (
+    <Button asChild className="h-11 self-start px-4 text-base">
+      <Link to={{ search: writeFilters(everywhere).toString() }}>ดู {found} ท่าในหมวดอื่น</Link>
+    </Button>
+  )
+}
+
+function FilterBar({ filters, found, onChange }: {
+  filters: Filters; found: number; onChange: (patch: Partial<Filters>) => void
+}) {
+  // ช่องพิมพ์จำข้อความเอง เพราะ URL ตามมาช้ากว่าการพิมพ์ ถ้าผูกตรงเคอร์เซอร์จะกระโดด
+  const [text, setText] = useState(filters.query)
+  const location = useLocation()
+  const moved = useNavigationType()
+  const [seen, setSeen] = useState(location)
+  if (seen !== location) {
+    setSeen(location)
+    // POP คือย้อนหรือเดินหน้าในประวัติ และแก้ที่อยู่เอง ไม่ใช่การพิมพ์ในช่องนี้
+    if (moved === 'POP') setText(filters.query)
+  }
+
+  const { category } = filters
+  const active = writeFilters({ ...filters, category: null }).size > 0
+  const place = category ? `ในหมวด${CATEGORIES.find((c) => c.id === category)!.nameTh}` : ''
+  const clear = () => {
+    setText('')
+    onChange({ ...NO_FILTERS, category })
+  }
+
+  return (
+    <div role="search" className="flex flex-wrap items-center gap-1.5 py-5 sm:gap-3 sm:py-7">
+      <div className="relative w-full lg:w-80">
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search" aria-label="ค้นหาท่า" placeholder="ชื่อท่า ไทยหรืออังกฤษ" enterKeyHint="search"
+          className="h-11 pl-10 md:text-base"
+          value={text}
+          onChange={({ target }) => {
+            setText(target.value)
+            onChange({ query: target.value })
+          }}
+        />
+      </div>
+      <Choice
+        label="กล้ามเนื้อ" all="ทุกส่วน" value={filters.muscle}
+        options={TRAINED.map((m) => [m, MUSCLE_NAMES[m]])} onChange={(muscle) => onChange({ muscle })}
+      />
+      <Choice
+        label="อุปกรณ์" all="ทุกอุปกรณ์" value={filters.equipment}
+        options={entries(EQUIPMENT_NAMES)} onChange={(equipment) => onChange({ equipment })}
+      />
+      <Choice
+        label="ความยาก" all="ทุกความยาก" value={filters.difficulty}
+        options={entries(DIFFICULTY_NAMES)} onChange={(difficulty) => onChange({ difficulty })}
+      />
+      <div className={active ? 'flex w-full flex-wrap items-center gap-x-4 lg:w-auto' : 'contents'}>
+        <p role="status" className="text-muted-foreground empty:hidden">
+          {active && (found > 0 ? `พบ ${found} ท่า` : `ไม่พบท่าที่ตรงกับที่เลือก${place}`)}
+        </p>
+        {active && (
+          <Button variant="ghost" className="h-11 px-0 text-base underline underline-offset-4 hover:bg-transparent dark:hover:bg-transparent" onClick={clear}>
+            ล้างตัวกรอง
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const entries = <K extends string>(names: Record<K, string>) => Object.entries(names) as [K, string][]
+
+function Choice<T extends string>({ label, all, value, options, onChange }: {
+  label: string; all: string; value: T | null; options: [T, string][]; onChange: (value: T | null) => void
+}) {
+  return (
+    <NativeSelect
+      aria-label={label} value={value ?? ''} data-active={value !== null}
+      // จอแคบให้กว้างตามคำที่เลือก ข้อความจึงไม่ถูกตัด และขึ้นแถวใหม่เองเมื่อยาวเกิน
+      className="flex-auto lg:flex-none [&>select]:h-11 [&>select]:field-sizing-content [&>select]:pr-6 [&>select]:pl-2 [&>select]:text-base [&>select[data-active=true]]:border-foreground sm:[&>select]:pl-3 lg:[&>select]:field-sizing-fixed sm:[&>select]:pr-9 [&>svg]:right-1.5 sm:[&>svg]:right-2.5"
+      onChange={({ target }) => onChange((target.value || null) as T | null)}
+    >
+      <NativeSelectOption value="">{all}</NativeSelectOption>
+      {options.map(([id, name]) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
+    </NativeSelect>
+  )
+}
