@@ -1,7 +1,7 @@
 import { BALL_Y, SIDES } from '../rig/skeleton'
 import { symmetric } from '../rig/solve'
 import type { Keyframe, LegPose, Pose } from '../rig/types'
-import { arc, hipHeight, sideRaise } from './jump'
+import { arc, hipHeight, raiseArm } from './jump'
 import type { Contact, Exercise } from './types'
 
 /** ระยะจากกลางตัวถึงจมูกเท้าตอนหุบและตอนกาง */
@@ -24,7 +24,7 @@ function pose({ spread, lift = 0, heel, bend, raise }: Beat): Pose {
   return symmetric({
     pelvis: { pos: [0, hipHeight(leg, bend, z), z], pitch: 2 + 9 * crouch },
     abdomen: 0, chest: -1, neck: -4 * crouch,
-    leg, arm: sideRaise(raise),
+    leg, arm: raiseArm(raise),
   })
 }
 
