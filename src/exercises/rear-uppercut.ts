@@ -71,7 +71,7 @@ export const rearUppercut: Exercise = {
   ],
   contacts: footing,
   thumbT: 0.46,
-  view: 'side',
+  view: 'threeQuarter',
   steps: [
     'ตั้งการ์ด แล้วย่อเข่าและลดไหล่หลังลงเล็กน้อย โดยหมัดหน้ายังป้องคาง',
     'ถีบพื้นด้วยจมูกเท้าหลัง ดันสะโพกหมุนและยกขึ้น',
