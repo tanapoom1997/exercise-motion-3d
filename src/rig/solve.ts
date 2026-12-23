@@ -113,6 +113,7 @@ function handRotation(hand: Hand, forearm: Quaternion, side: Side, chest: Quater
     new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(thumb), y, thumb))
 
   if (hand === 'flat') return pose(Z.clone().negate(), new Vector3(-sideSign(side), 0, 0))
+  if (hand === 'fistIn') return chain(forearm, turn(Y, sideSign(side) * 90))
   if (hand === 'gripOver' || hand === 'gripUnder') {
     // จับบาร์ตามแนวไหล่: คว่ำมือแล้วนิ้วโป้งชี้เข้าหากัน หงายมือแล้วชี้ออก
     const y = Y.clone().applyQuaternion(forearm)

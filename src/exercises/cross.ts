@@ -1,5 +1,5 @@
 import type { Pose } from '../rig/types'
-import { footing, guard } from './boxing'
+import { footing, guard, punch } from './boxing'
 import type { Exercise } from './types'
 
 /** เท้าหลังและสะโพกหมุนนำ หมัดเพิ่งออกจากคาง */
@@ -22,16 +22,6 @@ const reaching: Pose = {
   legR: { ...guard.legR, pitch: 34, yaw: -12, knee: [-0.1, -0.1, 1] },
 }
 
-/** แขนสุด: ไหล่หลังแซงไหล่หน้า และพลิกศอกออกให้ฝ่ามือคว่ำลง */
-const extended: Pose = {
-  ...guard,
-  pelvis: { pos: [-0.01, 0.835, 0.05], pitch: 6, yaw: 22 },
-  twist: 12,
-  armL: { ...guard.armL, wrist: [0.125, 1.34, 0.42] },
-  armR: { ...guard.armR, wrist: [-0.017, 1.355, 0.778], pole: [-1, -0.45, 0] },
-  legR: { ...guard.legR, pitch: 38, yaw: -5, knee: [0, -0.1, 1] },
-}
-
 export const cross: Exercise = {
   id: 'cross',
   nameTh: 'หมัดตรง',
@@ -52,8 +42,8 @@ export const cross: Exercise = {
     { t: 0.22, pose: guard },
     { t: 0.31, pose: drive },
     { t: 0.38, pose: reaching },
-    { t: 0.43, pose: extended },
-    { t: 0.5, pose: extended },
+    { t: 0.43, pose: punch(2) },
+    { t: 0.5, pose: punch(2) },
     { t: 0.58, pose: reaching },
     { t: 0.68, pose: drive },
     { t: 0.82, pose: guard },
