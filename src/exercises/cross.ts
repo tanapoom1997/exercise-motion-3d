@@ -1,26 +1,5 @@
-import type { Pose } from '../rig/types'
-import { footing, guard, punch } from './boxing'
+import { crossPath, footing, guard, punch } from './boxing'
 import type { Exercise } from './types'
-
-/** เท้าหลังและสะโพกหมุนนำ หมัดเพิ่งออกจากคาง */
-const drive: Pose = {
-  ...guard,
-  pelvis: { pos: [0.015, 0.84, 0.015], pitch: 5, yaw: -14 },
-  twist: 2,
-  armL: { ...guard.armL, wrist: [0.095, 1.345, 0.38] },
-  armR: { ...guard.armR, wrist: [-0.12, 1.34, 0.4] },
-  legR: { ...guard.legR, pitch: 25, yaw: -28, knee: [-0.35, 0, 1] },
-}
-
-/** หมัดใกล้ถึงเป้า ศอกยังชี้ลงและตามอยู่หลังหมัด จึงพุ่งเป็นเส้นตรงโดยศอกไม่กาง */
-const reaching: Pose = {
-  ...guard,
-  pelvis: { pos: [0, 0.837, 0.04], pitch: 6, yaw: 12 },
-  twist: 8,
-  armL: { ...guard.armL, wrist: [0.115, 1.34, 0.41] },
-  armR: { ...guard.armR, wrist: [-0.055, 1.35, 0.67], pole: [-0.55, -1, 0] },
-  legR: { ...guard.legR, pitch: 34, yaw: -12, knee: [-0.1, -0.1, 1] },
-}
 
 export const cross: Exercise = {
   id: 'cross',
@@ -40,12 +19,12 @@ export const cross: Exercise = {
   keyframes: [
     { t: 0, pose: guard },
     { t: 0.22, pose: guard },
-    { t: 0.31, pose: drive },
-    { t: 0.38, pose: reaching },
+    { t: 0.31, pose: crossPath.drive },
+    { t: 0.38, pose: crossPath.reaching },
     { t: 0.43, pose: punch(2) },
     { t: 0.5, pose: punch(2) },
-    { t: 0.58, pose: reaching },
-    { t: 0.68, pose: drive },
+    { t: 0.58, pose: crossPath.reaching },
+    { t: 0.68, pose: crossPath.drive },
     { t: 0.82, pose: guard },
     { t: 1, pose: guard },
   ],

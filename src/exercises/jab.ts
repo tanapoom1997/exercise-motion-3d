@@ -1,14 +1,5 @@
-import { covering, footing, guard, punch } from './boxing'
+import { footing, guard, jabPath, punch } from './boxing'
 import type { Exercise } from './types'
-
-/** หมัดออกจากคางโดยศอกยังชี้ลงและตามอยู่หลังหมัด */
-const reaching = covering({
-  ...guard,
-  pelvis: { pos: [0.036, 0.84, 0.014], pitch: 5, yaw: -44 },
-  twist: -4, lean: -4,
-  armL: { ...guard.armL, wrist: [0.036, 1.36, 0.575], pole: [0.5, -1, 0] },
-  legR: { ...guard.legR, pitch: 18 },
-}, 'R')
 
 export const jab: Exercise = {
   id: 'jab',
@@ -28,10 +19,10 @@ export const jab: Exercise = {
   keyframes: [
     { t: 0, pose: guard },
     { t: 0.26, pose: guard },
-    { t: 0.34, pose: reaching },
+    { t: 0.34, pose: jabPath.reaching },
     { t: 0.4, pose: punch(1) },
     { t: 0.46, pose: punch(1) },
-    { t: 0.56, pose: reaching },
+    { t: 0.56, pose: jabPath.reaching },
     { t: 0.72, pose: guard },
     { t: 1, pose: guard },
   ],

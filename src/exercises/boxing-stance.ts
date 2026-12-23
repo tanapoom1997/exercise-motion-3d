@@ -1,9 +1,5 @@
-import type { Pose } from '../rig/types'
-import { covering, footing, guard } from './boxing'
+import { covered, footing, guard } from './boxing'
 import type { Exercise } from './types'
-
-/** มือทั้งสองเลื่อนตามศีรษะ การ์ดจึงปิดคางตลอดที่ตัวขยับ */
-const covered = (pose: Pose) => covering(covering(pose, 'L'), 'R')
 
 /** ย่อลงบนเท้าหน้า */
 const forward = covered({
