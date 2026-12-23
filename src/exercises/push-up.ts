@@ -1,19 +1,23 @@
 import { MathUtils } from 'three'
 import { SIDES } from '../rig/skeleton'
-import type { Keyframe } from '../rig/types'
+import type { ArmPose, Keyframe, Vec3 } from '../rig/types'
 import { bodyLine } from './body-line'
 import type { Contact, Exercise } from './types'
 
-const plank = (tilt: number) =>
-  bodyLine(tilt, { kind: 'world', wrist: [0.28, 0.034, 0.47], pole: [1, 0.1, -1], hand: 'flat' })
+/** ข้อมือเมื่อฝ่ามือวางราบกับพื้น กว้างกว่าไหล่เล็กน้อย */
+export const PALM: Vec3 = [0.28, 0.034, 0.47]
+/** ฝ่ามือคว่ำขนานพื้น ศอกเฉียงไปข้างหลัง */
+export const palmAt = (wrist: Vec3): ArmPose => ({ kind: 'world', wrist, pole: [1, 0.1, -1], hand: 'flat' })
+/** แนวลำตัวตอนวิดพื้น `tilt` คือองศาที่เอียงจากท่ายืน ค่ามากคือตัวต่ำ */
+export const pressUp = (tilt: number) => bodyLine(tilt, palmAt(PALM))
 
-const TOP = 71.8
-const BOTTOM = 87.5
+export const TOP = 71.8
+export const BOTTOM = 87.5
 /** ไล่มุมเป็นช่วงถี่ เพราะสะโพกเดินเป็นเส้นโค้ง ถ้ามีแค่บนกับล่างเข่าจะงอกลางทาง */
-const sweep = (from: number, to: number, start: number, end: number): Keyframe[] =>
+export const sweep = (from: number, to: number, start: number, end: number): Keyframe[] =>
   [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => ({
     t: MathUtils.lerp(start, end, u),
-    pose: plank(MathUtils.lerp(from, to, MathUtils.smoothstep(u, 0, 1))),
+    pose: pressUp(MathUtils.lerp(from, to, MathUtils.smoothstep(u, 0, 1))),
   }))
 
 export const pushUp: Exercise = {
@@ -31,7 +35,7 @@ export const pushUp: Exercise = {
     none: { beginner: { sets: 2, amount: 4 }, intermediate: { sets: 2, amount: 6 }, advanced: { sets: 3, amount: 8 } },
     trained: { beginner: { sets: 3, amount: 8 }, intermediate: { sets: 3, amount: 12 }, advanced: { sets: 4, amount: 15 } },
   },
-  keyframes: [...sweep(TOP, BOTTOM, 0, 0.5), ...sweep(BOTTOM, TOP, 0.56, 0.92), { t: 1, pose: plank(TOP) }],
+  keyframes: [...sweep(TOP, BOTTOM, 0, 0.5), ...sweep(BOTTOM, TOP, 0.56, 0.92), { t: 1, pose: pressUp(TOP) }],
   phases: [
     { from: 0, label: 'ลดตัวลง', breath: 'in' },
     { from: 0.48, label: 'จุดล่างสุด', breath: 'hold' },

@@ -25,14 +25,15 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('หมวดบอดี้เวทครบ 6 ท่าตามลำดับในดีไซน์ และหมัดตรงอยู่หมวดมวย', () => {
+it('บอดี้เวทครบ 6 ท่าและคาร์ดิโอครบ 3 ท่าตามลำดับในดีไซน์ และหมัดตรงอยู่หมวดมวย', () => {
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
   expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
+  expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
   expect(idsIn('boxing')).toEqual(['cross'])
 })
 
-it('ท่าบอดี้เวทใหม่มีข้อมูลตรงกับตารางในแผน', () => {
-  const facts = ['lunge', 'plank', 'sit-up', 'glute-bridge'].map((id) => {
+it('ข้อมูลท่าตรงกับตารางในแผน', () => {
+  const facts = ['lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee'].map((id) => {
     const e = getExercise(id)
     return e && [e.nameTh, e.nameEn, e.unit, e.difficulty, e.equipment, e.primary.join(), e.secondary.join()].join(' | ')
   })
@@ -41,6 +42,9 @@ it('ท่าบอดี้เวทใหม่มีข้อมูลตร�
     'แพลงก์ | Plank | seconds | easy | none | abs,obliques | shoulders,lowerBack',
     'ซิตอัพ | Sit-up | reps | easy | none | abs | obliques',
     'กลูตบริดจ์ | Glute bridge | reps | easy | none | glutes | hamstrings,lowerBack',
+    'จัมปิงแจ็ก | Jumping jack | seconds | easy | none | calves,shoulders | quads,glutes',
+    'เมาน์เทนไคลเมอร์ | Mountain climber | seconds | medium | none | abs | shoulders,quads,obliques',
+    'เบอร์พี | Burpee | reps | hard | none | quads,chest | shoulders,triceps,abs,glutes',
   ])
 })
 
@@ -52,6 +56,9 @@ const DOSES: Record<string, string> = {
   plank: '2×10 2×20 3×20 3×30 3×45 3×60',
   'sit-up': '2×6 2×10 3×10 3×12 3×15 4×20',
   'glute-bridge': '2×8 2×12 3×12 3×12 3×15 4×20',
+  'jumping-jack': '2×15 2×20 3×20 3×30 3×45 4×45',
+  'mountain-climber': '2×10 2×15 3×20 3×20 3×30 4×40',
+  burpee: '2×3 2×5 3×5 3×6 3×10 4×12',
   cross: '2×8 2×12 3×12 3×12 3×20 4×20',
 }
 
@@ -60,6 +67,13 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [beginner, intermediate, advanced].map(({ sets, amount }) => `${sets}×${amount}`)
   expect(Object.fromEntries(exercises.map(({ id, recommended }) =>
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
+})
+
+it('ชื่อจังหวะของท่าคาร์ดิโอสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+  // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
+  const width = (label: string) => label.replace(/\p{M}/gu, '').length
+  const labels = exercises.filter((e) => e.category === 'cardio').flatMap((e) => e.phases.map((p) => p.label))
+  expect(labels.filter((label) => width(label) > 10)).toEqual([])
 })
 
 // ท่าที่สลับการ์ดได้ต้องถูกต้องทั้งสองการ์ด
