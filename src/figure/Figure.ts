@@ -6,7 +6,8 @@ import type { Body } from './anatomy'
 import { createFlesh } from './material'
 import { FINGERS, MUSCLES, TISSUES } from './parts'
 import type { Bone, Finger, Muscle, Tissue } from './parts'
-import { getProps, GRIP, heldProps } from './props'
+import { GRIP } from './grip'
+import { getProps, heldProps } from './props'
 import type { PropKind } from './props'
 
 /** ชุดสีจากตัวแปรธีม ต้องเป็นรูปแบบที่ three อ่านได้ เช่น `#rrggbb` (`oklch()` ใช้ไม่ได้) */

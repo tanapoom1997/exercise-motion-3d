@@ -8,7 +8,8 @@ import type { Body } from '../figure/anatomy'
 import type { Figure, FigureColors } from '../figure/Figure'
 import { TISSUES } from '../figure/parts'
 import type { Tissue } from '../figure/parts'
-import { gripPoint, PROPS } from '../figure/props'
+import { gripPoint } from '../figure/grip'
+import { PROPS } from '../figure/props'
 import type { Side, SolvedPose } from '../rig/types'
 
 export const COLORS: FigureColors = {
