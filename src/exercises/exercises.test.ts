@@ -25,15 +25,19 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('บอดี้เวทครบ 6 ท่าและคาร์ดิโอครบ 3 ท่าตามลำดับในดีไซน์ และหมัดตรงอยู่หมวดมวย', () => {
+it('บอดี้เวทครบ 6 ท่า คาร์ดิโอกับฟรีเวทครบหมวดละ 3 ท่าตามลำดับในดีไซน์ และหมัดตรงอยู่หมวดมวย', () => {
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
   expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
   expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
+  expect(idsIn('freeWeight')).toEqual(['deadlift', 'biceps-curl', 'shoulder-press'])
   expect(idsIn('boxing')).toEqual(['cross'])
 })
 
 it('ข้อมูลท่าตรงกับตารางในแผน', () => {
-  const facts = ['lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee'].map((id) => {
+  const facts = [
+    'lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee',
+    'deadlift', 'biceps-curl', 'shoulder-press',
+  ].map((id) => {
     const e = getExercise(id)
     return e && [e.nameTh, e.nameEn, e.unit, e.difficulty, e.equipment, e.primary.join(), e.secondary.join()].join(' | ')
   })
@@ -45,6 +49,9 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'จัมปิงแจ็ก | Jumping jack | seconds | easy | none | calves,shoulders | quads,glutes',
     'เมาน์เทนไคลเมอร์ | Mountain climber | seconds | medium | none | abs | shoulders,quads,obliques',
     'เบอร์พี | Burpee | reps | hard | none | quads,chest | shoulders,triceps,abs,glutes',
+    'เดดลิฟต์ | Deadlift | reps | hard | barbell | hamstrings,glutes,lowerBack | quads,traps,forearms',
+    'ไบเซปเคิร์ล | Biceps curl | reps | easy | dumbbells | biceps | forearms',
+    'โชลเดอร์เพรส | Shoulder press | reps | medium | dumbbells | shoulders | triceps,traps',
   ])
 })
 
@@ -59,6 +66,9 @@ const DOSES: Record<string, string> = {
   'jumping-jack': '2×15 2×20 3×20 3×30 3×45 4×45',
   'mountain-climber': '2×10 2×15 3×20 3×20 3×30 4×40',
   burpee: '2×3 2×5 3×5 3×6 3×10 4×12',
+  deadlift: '2×6 2×8 3×8 3×8 4×6 4×8',
+  'biceps-curl': '2×8 2×10 3×10 3×10 3×12 4×12',
+  'shoulder-press': '2×8 2×10 3×8 3×8 3×10 4×10',
   cross: '2×8 2×12 3×12 3×12 3×20 4×20',
 }
 
@@ -69,10 +79,10 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
 })
 
-it('ชื่อจังหวะของท่าคาร์ดิโอสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+it('ชื่อจังหวะของท่าคาร์ดิโอและฟรีเวทสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
   // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
   const width = (label: string) => label.replace(/\p{M}/gu, '').length
-  const labels = exercises.filter((e) => e.category === 'cardio').flatMap((e) => e.phases.map((p) => p.label))
+  const labels = exercises.filter((e) => ['cardio', 'freeWeight'].includes(e.category)).flatMap((e) => e.phases.map((p) => p.label))
   expect(labels.filter((label) => width(label) > 10)).toEqual([])
 })
 

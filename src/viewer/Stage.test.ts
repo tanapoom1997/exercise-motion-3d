@@ -1,9 +1,9 @@
-import { Color, Mesh, PerspectiveCamera, Scene, SkinnedMesh } from 'three'
+import { Color, Mesh, PerspectiveCamera, Scene, SkinnedMesh, Vector3 } from 'three'
 import type { MeshStandardMaterial } from 'three'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { getExercise } from '../exercises'
 import { TISSUES } from '../figure/parts'
-import { testBody } from '../test/body'
+import { propPoints, propsIn, testBody } from '../test/body'
 import { Stage } from './Stage'
 
 /** jsdom ไม่มี WebGL จึงแทนเฉพาะ renderer ส่วนฉาก กล้อง และตัวละครเป็นของจริง */
@@ -122,6 +122,47 @@ it('ใช้สีจากตัวแปรธีมทั้งพื้น�
   expect(tint('bone')).toEqual(new Color(THEME['--figure-bone']))
   expect(tint('iris')).toEqual(new Color(THEME['--figure-eye']))
   expect(shader.uniforms.tendonTint.value).toEqual(new Color(THEME['--figure-tendon']))
+})
+
+it('อุปกรณ์เปลี่ยนตามท่า ใช้สีจากธีม และหายไปเมื่อเปลี่ยนไปท่าที่ไม่ใช้อุปกรณ์', () => {
+  const shown = (id: string) => {
+    stage.setExercise(getExercise(id)!)
+    nextFrame()
+    const props = propsIn({ object: lastRender()[0] } as never)
+    for (const prop of props) expect((prop.material as MeshStandardMaterial).color).toEqual(new Color(THEME['--figure-prop']))
+    return props.map((o) => o.name).sort()
+  }
+  expect(shown('squat')).toEqual([])
+  expect(shown('deadlift')).toEqual(['barbell'])
+  expect(shown('shoulder-press')).toEqual(['dumbbellL', 'dumbbellR'])
+  expect(shown('biceps-curl')).toEqual(['dumbbellL', 'dumbbellR'])
+  expect(shown('cross')).toEqual([])
+})
+
+it.each([['จอคอม', 900, 560], ['มือถือ', 328, 320]])('เห็นบาร์เบลครบทุกมุมตลอดรอบ โดยตัวละครไม่เล็กเกินไป: %s', (_, width, height) => {
+  vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(width)
+  vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(height)
+  stage.setExercise(getExercise('deadlift')!)
+  stage.resize()
+  for (const view of ['front', 'side', 'back', 'threeQuarter'] as const) {
+    stage.setView(view)
+    let tall = 0
+    for (let i = 0; i < 12; i++) {
+      stage.setTime(i / 12)
+      nextFrame()
+      const [scene, camera] = lastRender()
+      camera.updateMatrixWorld()
+      const [bar] = propsIn({ object: scene } as never)
+      for (const p of propPoints(bar)) {
+        p.project(camera)
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y)), view).toBeLessThan(1)
+      }
+      const head = scene.getObjectByName('head')!.getWorldPosition(new Vector3()).project(camera)
+      const foot = scene.getObjectByName('toesL')!.getWorldPosition(new Vector3()).project(camera)
+      tall = Math.max(tall, (head.y - foot.y) / 2)
+    }
+    expect(tall, view).toBeGreaterThan(0.5)
+  }
 })
 
 it('พื้นจางหายสนิทที่ขอบโดยไม่มีค่าสีเสีย', () => {
