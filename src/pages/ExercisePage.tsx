@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { useParams } from 'react-router'
 import { getExercise } from '../exercises'
+import type { Exercise } from '../exercises/types'
 import { BackToLibrary } from './BackToLibrary'
 import { NotFound } from './NotFound'
 import { useStance } from './stance'
@@ -13,12 +14,14 @@ const ExerciseViewer = lazy(async () => ({ default: (await import('../viewer/Exe
 export function ExercisePage() {
   const { id = '' } = useParams()
   const exercise = getExercise(id)
-  const { stance, setStance } = useStance()
-  useTitle(exercise?.nameTh)
+  return exercise ? <Details exercise={exercise} /> : <NotFound what="ท่านี้" />
+}
 
-  if (!exercise) return <NotFound what="ท่านี้" />
+function Details({ exercise }: { exercise: Exercise }) {
+  const { stance, setStance } = useStance()
+  useTitle(exercise.nameTh)
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4">
+    <main className="flex flex-1 flex-col gap-4">
       <header>
         <BackToLibrary />
         <h1 className="text-2xl font-semibold">

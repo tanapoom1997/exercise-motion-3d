@@ -367,4 +367,7 @@ it('ชื่อแท็บของเบราว์เซอร์บอก�
   await user.click(card('เบอร์พี'))
   await loaded()
   expect(document.title).toBe('เบอร์พี | คลังท่าออกกำลังกาย 3D')
+  window.location.hash = '#/e/unknown'
+  await screen.findByRole('heading', { level: 1, name: 'ไม่พบท่านี้' })
+  expect(document.title).toBe('ไม่พบท่านี้ | คลังท่าออกกำลังกาย 3D')
 })
