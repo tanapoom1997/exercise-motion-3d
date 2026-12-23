@@ -87,6 +87,18 @@ it('เท้าลอยพ้นพื้นตอนถีบขาไปแ�
   })
 })
 
+it('ต้นขากับเข่าไม่ซ้อนเข้าไปในลำตัวตอนย่อและตอนถีบขา', () => {
+  poses.forEach(({ joints, rotations }, i) => {
+    const toTrunk = rotations.chest.clone().invert()
+    for (const along of [0.75, 1]) {
+      const point = joints.hipL.clone().lerp(joints.kneeL, along).sub(joints.chest).applyQuaternion(toTrunk)
+      // อยู่ต่ำกว่าหน้าท้องแล้ว จึงไม่มีลำตัวให้ชน
+      if (point.y < -0.15) continue
+      expect(point.z, `t=${TIMES[i]}`).toBeGreaterThan(0.15)
+    }
+  })
+})
+
 it('กระโดดสูงพ้นพื้น และลอยนานพอดีกับความสูงตามแรงโน้มถ่วง', () => {
   const air = clearance.flatMap((y, i) => (y > 0.012 ? [i] : []))
   expect(air.at(-1)! - air[0]).toBe(air.length - 1)

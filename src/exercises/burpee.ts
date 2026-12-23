@@ -6,19 +6,21 @@ import { BOTTOM, PALM, palmAt, pressUp, sweep, TOP } from './push-up'
 import type { Contact, Exercise } from './types'
 
 const plank = pressUp(TOP)
-/** มือวางที่เดียวกับท่าวิดพื้น เท้าจึงยืนใกล้มือและกระโดดไปหลังถึงแนวเดียวกันพอดี */
+/** มือวางที่เดียวกับท่าวิดพื้น */
 const planted = palmAt(PALM)
-const FEET = 0.1
+/** จมูกเท้าตอนยืน อยู่หลังมือพอให้ต้นขาพับลงได้โดยไม่ชนลำตัว */
+const FEET = -0.16
 /** ระยะไหล่ถึงข้อมือตอนเหวี่ยงแขน ศอกงอเล็กน้อย */
 const BENT = 0.525
 const JUMP = 0.21
 
-/** เท้าอยู่ที่จุดยืน `bend` คือองศาที่เข่างอ `heel` คือองศาที่ส้นยก `z` คือตำแหน่งหน้าหลังของสะโพก */
+/** เท้าอยู่ที่จุดยืน `bend` คือองศาที่เข่างอ `heel` คือองศาที่ส้นยก `z` คือระยะที่สะโพกอยู่หน้าส้นเท้า */
 type Upright = { bend: number; heel: number; z: number; pitch: number; arm: ArmPose; lift?: number; neck?: number }
 
 function upright({ bend, heel, z, pitch, arm, lift = 0, neck = 0 }: Upright): Pose {
   const leg: LegPose = { ball: [BODY.hipHalf, BALL_Y + lift, FEET], pitch: heel, knee: [0.15, 0, 1] }
-  return symmetric({ pelvis: { pos: [0, hipHeight(leg, bend, z), z], pitch }, abdomen: 0, chest: 0, neck, leg, arm })
+  const hipZ = FEET - 0.1 + z
+  return symmetric({ pelvis: { pos: [0, hipHeight(leg, bend, hipZ), hipZ], pitch }, abdomen: 0, chest: 0, neck, leg, arm })
 }
 
 /** มือยันพื้นและเท้าลอยระหว่างจุดยืนกับท่าวิดพื้น สะโพกยกขึ้นให้เข่าลอดผ่านได้โดยไม่แตะพื้น */
@@ -29,21 +31,21 @@ const tucked = (pelvis: [number, number], pitch: number, foot: [number, number],
   })
 
 const stand = upright({ bend: 8, heel: 0, z: 0.01, pitch: 2, arm: raiseArm(11) })
-const crouch = upright({ bend: 135, heel: 35, z: -0.12, pitch: 78, neck: -25, arm: planted })
+const crouch = upright({ bend: 116, heel: 35, z: 0.085, pitch: 97, neck: -30, arm: planted })
 
 /** สามจังหวะระหว่างถีบเท้าไปหลัง ดึงเท้ากลับใช้ชุดเดียวกันย้อนลำดับ */
 const jumpBack = [
-  tucked([0.5, -0.09], 86, [0.12, -0.12], 60, [0.3, -0.5, 1]),
-  tucked([0.52, -0.05], 86, [0.15, -0.43], 80, [0.3, -1, 1]),
+  tucked([0.57, -0.13], 94, [0.11, -0.29], 60, [0.25, -0.5, 1]),
+  tucked([0.53, -0.07], 88, [0.15, -0.49], 80, [0.3, -1, 1]),
   tucked([0.47, -0.01], 77, [0.08, -0.72], 78, [0.1, -1, 0.5]),
 ]
 
-const HANDS_DOWN = 0.13
-const KICK = 0.14
+const HANDS_DOWN = 0.14
+const KICK = 0.15
 const FEET_BACK = 0.25
 const PULL = 0.485
-const FEET_IN = 0.595
-const HANDS_UP = 0.605
+const FEET_IN = 0.585
+const HANDS_UP = 0.595
 const TAKE_OFF = 0.78
 const LAND = 0.875
 
@@ -76,10 +78,10 @@ export const burpee: Exercise = {
   },
   keyframes: [
     { t: 0, pose: stand },
-    { t: 0.035, pose: upright({ bend: 36, heel: 6, z: -0.05, pitch: 18, neck: -6, arm: raiseArm(24, 70, BENT) }) },
-    { t: 0.065, pose: upright({ bend: 72, heel: 15, z: -0.1, pitch: 41, neck: -14, arm: raiseArm(45, 74, BENT) }) },
-    { t: 0.09, pose: upright({ bend: 103, heel: 24, z: -0.12, pitch: 60, neck: -20, arm: raiseArm(63, 74, 0.49) }) },
-    { t: 0.11, pose: upright({ bend: 122, heel: 31, z: -0.12, pitch: 71, neck: -23, arm: palmAt([0.27, 0.19, 0.43]) }) },
+    { t: 0.04, pose: upright({ bend: 34, heel: 6, z: -0.05, pitch: 23, neck: -7, arm: raiseArm(28, 70, BENT) }) },
+    { t: 0.072, pose: upright({ bend: 66, heel: 15, z: -0.06, pitch: 52, neck: -16, arm: raiseArm(56, 74, BENT) }) },
+    { t: 0.098, pose: upright({ bend: 92, heel: 24, z: -0.01, pitch: 75, neck: -23, arm: raiseArm(80, 74, 0.49) }) },
+    { t: 0.12, pose: upright({ bend: 107, heel: 31, z: 0.045, pitch: 88, neck: -27, arm: palmAt([0.27, 0.18, 0.42]) }) },
     { t: HANDS_DOWN, pose: crouch },
     { t: KICK, pose: crouch },
     ...jumpBack.map((pose, k) => ({ t: KICK + (FEET_BACK - KICK) * (k + 1) / 4, pose })),
@@ -90,12 +92,12 @@ export const burpee: Exercise = {
     ...jumpBack.toReversed().map((pose, k) => ({ t: PULL + (FEET_IN - PULL) * (k + 1) / 4, pose })),
     { t: FEET_IN, pose: crouch },
     { t: HANDS_UP, pose: crouch },
-    { t: 0.63, pose: upright({ bend: 122, heel: 31, z: -0.12, pitch: 68, neck: -20, arm: palmAt([0.27, 0.215, 0.44]) }) },
-    { t: 0.655, pose: upright({ bend: 103, heel: 26, z: -0.11, pitch: 54, neck: -16, arm: raiseArm(63, 73, 0.49) }) },
-    { t: 0.68, pose: upright({ bend: 82, heel: 21, z: -0.085, pitch: 39, neck: -11, arm: raiseArm(72, 75, BENT) }) },
-    { t: 0.705, pose: upright({ bend: 62, heel: 19, z: -0.055, pitch: 26, neck: -7, arm: raiseArm(82, 68, BENT) }) },
-    { t: 0.73, pose: upright({ bend: 44, heel: 21, z: -0.025, pitch: 16, neck: -4, arm: raiseArm(94, 60, BENT) }) },
-    { t: 0.755, pose: upright({ bend: 29, heel: 27, z: 0.005, pitch: 8, neck: -2, arm: raiseArm(107, 52, BENT) }) },
+    { t: 0.62, pose: upright({ bend: 107, heel: 31, z: 0.045, pitch: 87, neck: -26, arm: palmAt([0.27, 0.2, 0.42]) }) },
+    { t: 0.646, pose: upright({ bend: 92, heel: 26, z: -0.005, pitch: 72, neck: -21, arm: raiseArm(78, 73, 0.49) }) },
+    { t: 0.673, pose: upright({ bend: 75, heel: 21, z: -0.04, pitch: 53, neck: -15, arm: raiseArm(81, 74, BENT) }) },
+    { t: 0.7, pose: upright({ bend: 58, heel: 19, z: -0.045, pitch: 35, neck: -9, arm: raiseArm(87, 68, BENT) }) },
+    { t: 0.727, pose: upright({ bend: 43, heel: 21, z: -0.025, pitch: 20, neck: -5, arm: raiseArm(96, 60, BENT) }) },
+    { t: 0.754, pose: upright({ bend: 29, heel: 27, z: 0.005, pitch: 9, neck: -2, arm: raiseArm(108, 52, BENT) }) },
     { t: TAKE_OFF, pose: upright({ bend: 16, heel: 34, z: 0.03, pitch: 3, arm: raiseArm(119, 42, BENT) }) },
     airborne(0.12, 124, 37),
     airborne(0.3, 133, 26),
