@@ -45,12 +45,9 @@ const open = async () => {
   await screen.findByRole('img', { name: /สควอต/ })
 }
 
-it('แสดงเฉพาะหมวดที่มีท่า เรียงตามลำดับหมวด และเริ่มที่บอดี้เวท', async () => {
+it('แสดงครบ 5 หมวดตามลำดับหมวด และเริ่มที่บอดี้เวท', async () => {
   await open()
-  const filled = CATEGORIES.filter(({ id }) => exercises.some((e) => e.category === id))
-  expect(filled.length).toBeLessThan(CATEGORIES.length)
-  expect(namesIn('เลือกหมวด')).toEqual(filled.map((c) => c.nameTh))
-  expect(namesIn('เลือกหมวด')).toEqual(['บอดี้เวท', 'คาร์ดิโอ', 'ฟรีเวท', 'มวย'])
+  expect(namesIn('เลือกหมวด')).toEqual(['บอดี้เวท', 'คาร์ดิโอ', 'ฟรีเวท', 'มวย', 'ชกลม'])
   expect(screen.getByRole('radio', { name: 'บอดี้เวท' })).toBeChecked()
 })
 
@@ -65,6 +62,8 @@ it('แถบท่าเห็นเฉพาะท่าในหมวดท�
   expect(namesIn('เลือกท่า')).toEqual([
     'ท่ายืนและตั้งการ์ด', 'แย็บ', 'หมัดตรง', 'ฮุกหน้า', 'ฮุกหลัง', 'อัปเปอร์คัตหน้า', 'อัปเปอร์คัตหลัง',
   ])
+  choose('ชกลม')
+  expect(namesIn('เลือกท่า')).toEqual(['ฟุตเวิร์กกับแย็บ', 'คอมโบ 1-2', 'คอมโบ 1-2-3', 'คอมโบ 1-2-หลบ-2'])
 })
 
 it('เปลี่ยนหมวดแล้วเปิดท่าแรกของหมวด ส่วนกดหมวดเดิมซ้ำท่าไม่เปลี่ยน', async () => {
@@ -88,7 +87,7 @@ it('เปลี่ยนท่าได้ครบทุกท่า และ
     choose(nameTh)
     expect(screen.getByRole('radio', { name: nameTh })).toBeChecked()
     expect(heading()).toBe(`${nameTh} ${nameEn}`)
-    expect(screen.getByRole('img', { name: new RegExp(nameTh) })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: `ตัวละคร 3D ทำท่า${nameTh} ลากหรือกดลูกศรเพื่อหมุน กดบวกหรือลบเพื่อซูม` })).toBeInTheDocument()
   }
 })
 

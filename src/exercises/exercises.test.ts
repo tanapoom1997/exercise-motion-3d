@@ -6,6 +6,7 @@ import { JOINTS, SIDES } from '../rig/skeleton'
 import { samplePose } from '../rig/solve'
 import type { SolvedPose } from '../rig/types'
 import { COLORS, testBody } from '../test/body'
+import { CATEGORIES } from './categories'
 import { exercises, getExercise } from './index'
 import { hasStance, inStance } from './stance'
 import type { Category, Dose } from './types'
@@ -25,7 +26,9 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('บอดี้เวทครบ 6 ท่า คาร์ดิโอกับฟรีเวทครบหมวดละ 3 ท่า และมวยครบ 7 ท่า ตามลำดับในดีไซน์', () => {
+it('มีครบ 23 ท่า แบ่ง 5 หมวดเป็น 6/3/3/7/4 ตามลำดับในดีไซน์', () => {
+  expect(exercises).toHaveLength(23)
+  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([6, 3, 3, 7, 4])
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
   expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
   expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
@@ -33,6 +36,7 @@ it('บอดี้เวทครบ 6 ท่า คาร์ดิโอกั
   expect(idsIn('boxing')).toEqual([
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
   ])
+  expect(idsIn('shadowBoxing')).toEqual(['shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2'])
 })
 
 it('ข้อมูลท่าตรงกับตารางในแผน', () => {
@@ -40,6 +44,7 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee',
     'deadlift', 'biceps-curl', 'shoulder-press',
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
+    'shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2',
   ].map((id) => {
     const e = getExercise(id)
     return e && [e.nameTh, e.nameEn, e.unit, e.difficulty, e.equipment, e.primary.join(), e.secondary.join()].join(' | ')
@@ -62,6 +67,10 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'ฮุกหลัง | Rear hook | reps | medium | none | obliques,shoulders | chest,biceps,glutes',
     'อัปเปอร์คัตหน้า | Lead uppercut | reps | medium | none | shoulders,biceps | obliques,glutes,quads',
     'อัปเปอร์คัตหลัง | Rear uppercut | reps | medium | none | shoulders,biceps | obliques,glutes,quads',
+    'ฟุตเวิร์กกับแย็บ | Jab footwork | rounds | medium | none | calves,shoulders | quads,triceps',
+    'คอมโบ 1-2 | Jab–cross | rounds | easy | none | shoulders,obliques | chest,triceps,calves',
+    'คอมโบ 1-2-3 | Jab–cross–hook | rounds | medium | none | obliques,shoulders | chest,triceps,glutes',
+    'คอมโบ 1-2-หลบ-2 | Jab–cross–slip–cross | rounds | hard | none | obliques,abs | shoulders,quads',
   ])
 })
 
@@ -86,6 +95,10 @@ const DOSES: Record<string, string> = {
   'rear-hook': '2×6 2×10 3×10 3×10 3×15 4×20',
   'lead-uppercut': '2×6 2×10 3×10 3×10 3×15 4×20',
   'rear-uppercut': '2×6 2×10 3×10 3×10 3×15 4×20',
+  'shadow-jab-footwork': '2×30 2×45 3×60 3×60 3×120 4×180',
+  'shadow-1-2': '2×30 2×45 3×60 3×60 3×120 4×180',
+  'shadow-1-2-3': '2×30 2×45 3×60 3×60 3×120 4×180',
+  'shadow-1-2-slip-2': '2×20 2×30 3×45 3×60 3×90 4×120',
 }
 
 it('จำนวนที่แนะนำตรงกับตารางในดีไซน์', () => {
@@ -95,10 +108,10 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
 })
 
-it('ชื่อจังหวะของท่าคาร์ดิโอ ฟรีเวท และมวยสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+it('ชื่อจังหวะของท่าคาร์ดิโอ ฟรีเวท มวย และชกลมสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
   // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
   const width = (label: string) => label.replace(/\p{M}/gu, '').length
-  const labels = exercises.filter((e) => ['cardio', 'freeWeight', 'boxing'].includes(e.category)).flatMap((e) => e.phases.map((p) => p.label))
+  const labels = exercises.filter((e) => ['cardio', 'freeWeight', 'boxing', 'shadowBoxing'].includes(e.category)).flatMap((e) => e.phases.map((p) => p.label))
   expect(labels.filter((label) => width(label) > 10)).toEqual([])
 })
 

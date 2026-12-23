@@ -14,6 +14,10 @@ import { plank } from './plank'
 import { pushUp } from './push-up'
 import { rearHook } from './rear-hook'
 import { rearUppercut } from './rear-uppercut'
+import { shadowJabFootwork } from './shadow-jab-footwork'
+import { shadowOneTwo } from './shadow-1-2'
+import { shadowOneTwoSlipTwo } from './shadow-1-2-slip-2'
+import { shadowOneTwoThree } from './shadow-1-2-3'
 import { shoulderPress } from './shoulder-press'
 import { sitUp } from './sit-up'
 import { squat } from './squat'
@@ -25,6 +29,7 @@ export const exercises: Exercise[] = [
   jumpingJack, mountainClimber, burpee,
   deadlift, bicepsCurl, shoulderPress,
   boxingStance, jab, cross, leadHook, rearHook, leadUppercut, rearUppercut,
+  shadowJabFootwork, shadowOneTwo, shadowOneTwoThree, shadowOneTwoSlipTwo,
 ]
 
 export const getExercise = (id: string): Exercise | undefined => exercises.find((e) => e.id === id)
