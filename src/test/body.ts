@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /** ตัวช่วยของเทสต์ตัวละคร อ่านไฟล์โมเดลจริงจากดิสก์ */
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import type { SkinnedMesh } from 'three'
 import { parseBody } from '../figure/anatomy'
 import type { Body } from '../figure/anatomy'
@@ -43,3 +43,8 @@ export const chinOf = ({ joints, rotations }: SolvedPose) =>
 /** กลางกำมือ */
 export const fistOf = ({ joints, rotations }: SolvedPose, side: Side) =>
   new Vector3(sideSign(side) * GRIP[0], GRIP[1], GRIP[2]).applyQuaternion(rotations[`hand${side}`]).add(joints[`wrist${side}`])
+
+/** องศาที่ต้นแขนยกจากแนวลำตัว 0 คือแขนห้อย 180 คือชูตรง */
+export const raiseOf = ({ joints, rotations }: SolvedPose, side: Side) =>
+  MathUtils.radToDeg(joints[`elbow${side}`].clone().sub(joints[`shoulder${side}`])
+    .angleTo(new Vector3(0, -1, 0).applyQuaternion(rotations.chest)))
