@@ -1,9 +1,10 @@
 import { Color, Mesh, PerspectiveCamera, Scene, SkinnedMesh, Vector3 } from 'three'
 import type { MeshStandardMaterial } from 'three'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { getExercise } from '../exercises'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { exercises, getExercise } from '../exercises'
 import { TISSUES } from '../figure/parts'
-import { propPoints, propsIn, testBody } from '../test/body'
+import { posedPoints, propPoints, propsIn, testBody } from '../test/body'
+import { samplePose } from '../rig/solve'
 import { Stage } from './Stage'
 
 /** jsdom ไม่มี WebGL จึงแทนเฉพาะ renderer ส่วนฉาก กล้อง และตัวละครเป็นของจริง */
@@ -234,4 +235,58 @@ it('dispose หลัง context หลุดเองไม่สั่งค�
   stage.dispose()
   expect(gl.dispose).toHaveBeenCalled()
   expect(gl.forceContextLoss).not.toHaveBeenCalled()
+})
+
+describe('ภาพนิ่งสำหรับการ์ด', () => {
+  const encode = () => vi.spyOn(canvas, 'toDataURL').mockReturnValue('data:image/webp;base64,AA')
+
+  it('วาดเสร็จในคำสั่งเดียวแม้ canvas ยังไม่อยู่บนหน้า ขนาดเท่าที่ขอไม่ว่าจอละเอียดแค่ไหน', () => {
+    vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(0)
+    encode()
+    gl.render.mockClear()
+    expect(stage.snapshot(getExercise('plank')!, 512)).toBe('data:image/webp;base64,AA')
+    expect(gl.render).toHaveBeenCalledTimes(1)
+    expect(gl.setPixelRatio).toHaveBeenLastCalledWith(1)
+    expect(gl.setSize).toHaveBeenLastCalledWith(512, 512, false)
+    expect(lastRender()[1].aspect).toBe(1)
+    // ไม่มีเฟรมค้างมาวาดซ้ำหลังเก็บภาพแล้ว
+    nextFrame()
+    expect(gl.render).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(exercises.map((e) => [e.nameEn, e] as const))('เห็นครบทั้งตัวและเต็มกรอบ: %s', (_, exercise) => {
+    encode()
+    stage.snapshot(exercise, 512)
+    const [scene, camera] = lastRender()
+    camera.updateMatrixWorld()
+    const figure = { object: scene } as never
+    let [left, right, low, high] = [1, -1, 1, -1]
+    for (const p of [...posedPoints(figure), ...propsIn(figure).flatMap(propPoints)]) {
+      p.project(camera)
+      ;[left, right, low, high] = [Math.min(left, p.x), Math.max(right, p.x), Math.min(low, p.y), Math.max(high, p.y)]
+    }
+    expect(Math.min(left, low)).toBeGreaterThan(-1)
+    expect(Math.max(right, high)).toBeLessThan(1)
+    expect(Math.max(right - left, high - low) / 2).toBeGreaterThan(0.8)
+    // กลางตัวเยื้องจากกลางภาพได้ไม่เกิน 5% ของความกว้างภาพ
+    expect(Math.abs(left + right) / 2).toBeLessThan(0.1)
+    expect(Math.abs(low + high) / 2).toBeLessThan(0.1)
+  })
+
+  it('ใช้เวลาและมุมกล้องของแต่ละท่า', () => {
+    encode()
+    stage.snapshot(squat, 512)
+    const pelvis = lastRender()[0].getObjectByName('pelvis')!.position.y
+    expect(pelvis).toBeCloseTo(samplePose(squat.keyframes, squat.thumbT).joints.pelvis.y, 5)
+    stage.snapshot(getExercise('jumping-jack')!, 512)
+    expect(Math.abs(lastRender()[1].position.x)).toBeLessThan(0.2)
+    stage.snapshot(getExercise('mountain-climber')!, 512)
+    expect(lastRender()[1].position.x).toBeGreaterThan(1)
+  })
+
+  it('context หลุดแล้วแจ้งว่าวาดไม่ได้ ไม่คืนภาพว่าง', () => {
+    encode()
+    gl.isContextLost.mockReturnValueOnce(true)
+    expect(() => stage.snapshot(squat, 512)).toThrow()
+  })
 })

@@ -8,7 +8,7 @@ import type { Body } from '../figure/anatomy'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
 import type { Keyframe } from '../rig/types'
-import { fitDistance, motionBounds, viewDirection } from './camera'
+import { fitDistance, framePose, motionBounds, viewDirection } from './camera'
 
 const FOV = 28
 /** ใกล้พอดูกล้ามเนื้อทีละมัด แต่ไม่ทะลุเข้าในตัว */
@@ -117,10 +117,35 @@ export class Stage {
     const zoom = this.#zoom()
     this.#keyframes = exercise.keyframes
     this.#bounds = motionBounds(exercise.keyframes, exercise.equipment)
-    this.#figure.setProp(exercise.equipment)
-    this.#figure.highlight(exercise.primary, exercise.secondary)
+    this.#dress(exercise)
     this.#place(this.#direction(), zoom)
     this.setTime(this.#time)
+  }
+
+  #dress({ equipment, primary, secondary }: Exercise) {
+    this.#figure.setProp(equipment)
+    this.#figure.highlight(primary, secondary)
+  }
+
+  /**
+   * ภาพนิ่งของท่าที่ `thumbT` ขนาด `size` × `size` พิกเซล เป็น data URL
+   * วาดทันทีโดยไม่รอเฟรม จึงใช้กับ `canvas` ที่ไม่ได้อยู่บนหน้าได้
+   */
+  snapshot(exercise: Exercise, size: number): string {
+    const pose = samplePose(exercise.keyframes, exercise.thumbT)
+    const direction = viewDirection(exercise.view)
+    this.#dress(exercise)
+    this.#figure.apply(pose)
+    this.#renderer.setPixelRatio(1)
+    this.#renderer.setSize(size, size, false)
+    this.#camera.aspect = 1
+    this.#camera.updateProjectionMatrix()
+    this.#camera.position.copy(framePose(pose, exercise.equipment, direction, FOV, 1))
+    this.#camera.lookAt(this.#camera.position.clone().sub(direction))
+    this.#draw(Math.atan2(direction.x, direction.z))
+    // context ที่หลุดไปแล้ววาดได้แต่ภาพว่าง
+    if (this.#renderer.getContext().isContextLost()) throw new Error('WebGL context หลุดก่อนได้ภาพ')
+    return this.#canvas.toDataURL('image/webp', 0.9)
   }
 
   /** `t` คือเวลาในรอบ 0–1 */
@@ -214,9 +239,14 @@ export class Stage {
     if (this.#frame !== 0 || this.#disposed || document.hidden) return
     this.#frame = requestAnimationFrame(() => {
       this.#frame = 0
-      this.#rims.rotation.y = this.#controls.getAzimuthalAngle()
-      this.#renderer.render(this.#scene, this.#camera)
+      this.#draw(this.#controls.getAzimuthalAngle())
     })
+  }
+
+  /** `around` คือมุมที่กล้องอยู่รอบตัวละคร */
+  #draw(around: number) {
+    this.#rims.rotation.y = around
+    this.#renderer.render(this.#scene, this.#camera)
   }
 
   readonly #handleVisibility = () => {
