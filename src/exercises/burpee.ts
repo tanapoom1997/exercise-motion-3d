@@ -77,8 +77,8 @@ export const burpee: Exercise = {
   keyframes: [
     { t: 0, pose: stand },
     { t: 0.035, pose: upright({ bend: 36, heel: 6, z: -0.05, pitch: 18, neck: -6, arm: raiseArm(24, 70, BENT) }) },
-    { t: 0.065, pose: upright({ bend: 72, heel: 15, z: -0.1, pitch: 41, neck: -14, arm: raiseArm(45, 82, BENT) }) },
-    { t: 0.09, pose: upright({ bend: 103, heel: 24, z: -0.12, pitch: 60, neck: -20, arm: raiseArm(64, 86, 0.49) }) },
+    { t: 0.065, pose: upright({ bend: 72, heel: 15, z: -0.1, pitch: 41, neck: -14, arm: raiseArm(45, 74, BENT) }) },
+    { t: 0.09, pose: upright({ bend: 103, heel: 24, z: -0.12, pitch: 60, neck: -20, arm: raiseArm(63, 74, 0.49) }) },
     { t: 0.11, pose: upright({ bend: 122, heel: 31, z: -0.12, pitch: 71, neck: -23, arm: palmAt([0.27, 0.19, 0.43]) }) },
     { t: HANDS_DOWN, pose: crouch },
     { t: KICK, pose: crouch },
@@ -91,7 +91,7 @@ export const burpee: Exercise = {
     { t: FEET_IN, pose: crouch },
     { t: HANDS_UP, pose: crouch },
     { t: 0.63, pose: upright({ bend: 122, heel: 31, z: -0.12, pitch: 68, neck: -20, arm: palmAt([0.27, 0.215, 0.44]) }) },
-    { t: 0.655, pose: upright({ bend: 103, heel: 26, z: -0.11, pitch: 54, neck: -16, arm: raiseArm(64, 80, 0.49) }) },
+    { t: 0.655, pose: upright({ bend: 103, heel: 26, z: -0.11, pitch: 54, neck: -16, arm: raiseArm(63, 73, 0.49) }) },
     { t: 0.68, pose: upright({ bend: 82, heel: 21, z: -0.085, pitch: 39, neck: -11, arm: raiseArm(72, 75, BENT) }) },
     { t: 0.705, pose: upright({ bend: 62, heel: 19, z: -0.055, pitch: 26, neck: -7, arm: raiseArm(82, 68, BENT) }) },
     { t: 0.73, pose: upright({ bend: 44, heel: 21, z: -0.025, pitch: 16, neck: -4, arm: raiseArm(94, 60, BENT) }) },
@@ -115,7 +115,7 @@ export const burpee: Exercise = {
     { from: 0.265, label: 'ลดตัวลง', breath: 'in' },
     { from: 0.375, label: 'ดันตัวขึ้น', breath: 'out' },
     { from: PULL, label: 'ดึงขากลับ', breath: 'in' },
-    { from: HANDS_UP, label: 'กระโดดยกแขน', breath: 'out' },
+    { from: HANDS_UP, label: 'กระโดดขึ้น', breath: 'out' },
     { from: LAND, label: 'ลงนุ่ม', breath: 'in' },
   ],
   contacts: [

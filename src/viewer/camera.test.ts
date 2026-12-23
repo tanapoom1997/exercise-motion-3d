@@ -14,9 +14,9 @@ describe('motionBounds', () => {
     const bounds = motionBounds(keyframes)
     const actual = new Box3()
     const figure = new Figure(COLORS, body)
-    // ถี่พอให้เจอจุดสูงสุดของการกระโดด ซึ่งอยู่แค่ช่วงสั้น ๆ ของรอบ
-    for (let i = 0; i < 40; i++) {
-      figure.apply(samplePose(keyframes, i / 40))
+    // ถี่พอให้เจอจุดสูงสุดของการกระโดด และเยื้องจากเวลาที่ motionBounds ใช้ เพื่อจับช่วงที่กรอบมองข้าม
+    for (let i = 0; i < 24; i++) {
+      figure.apply(samplePose(keyframes, (i + 0.5) / 24))
       for (const p of posedPoints(figure)) actual.expandByPoint(p)
     }
     expect(bounds.min.y).toBe(0)

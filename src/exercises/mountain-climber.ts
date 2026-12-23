@@ -63,9 +63,9 @@ export const mountainClimber: Exercise = {
   ],
   phases: [
     { from: 0, label: 'ดึงเข่าซ้าย', breath: 'out' },
-    { from: 0.26, label: 'เหยียดขาซ้ายกลับ', breath: 'in' },
+    { from: 0.26, label: 'เหยียดกลับ', breath: 'in' },
     { from: 0.5, label: 'ดึงเข่าขวา', breath: 'out' },
-    { from: 0.76, label: 'เหยียดขาขวากลับ', breath: 'in' },
+    { from: 0.76, label: 'เหยียดกลับ', breath: 'in' },
   ],
   contacts,
   thumbT: 0.24,

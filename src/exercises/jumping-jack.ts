@@ -84,8 +84,8 @@ export const jumpingJack: Exercise = {
     at(1, rest),
   ],
   phases: [
-    { from: 0, label: 'กระโดดกางขา', breath: 'in' },
-    { from: 0.5, label: 'กระโดดหุบขา', breath: 'out' },
+    { from: 0, label: 'กางขา', breath: 'in' },
+    { from: 0.5, label: 'หุบขา', breath: 'out' },
   ],
   contacts,
   thumbT: 0.45,

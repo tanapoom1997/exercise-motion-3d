@@ -69,6 +69,13 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
 })
 
+it('ชื่อจังหวะของท่าคาร์ดิโอสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+  // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
+  const width = (label: string) => label.replace(/\p{M}/gu, '').length
+  const labels = exercises.filter((e) => e.category === 'cardio').flatMap((e) => e.phases.map((p) => p.label))
+  expect(labels.filter((label) => width(label) > 10)).toEqual([])
+})
+
 // ท่าที่สลับการ์ดได้ต้องถูกต้องทั้งสองการ์ด
 const cases = exercises.flatMap((e) => [
   [e.nameEn, e] as const,
