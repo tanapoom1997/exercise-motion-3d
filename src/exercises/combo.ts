@@ -17,7 +17,7 @@ export const CROSS = { from: 1.02, hit: 1.26, end: 1.34 }
  */
 export const ONE_TWO: Beat[] = [
   [0, guard],
-  [0.52, guard],
+  [JAB.from, guard],
   [0.69, jabPath.reaching],
   [JAB.hit, punch(1)],
   [JAB.end, punch(1)],

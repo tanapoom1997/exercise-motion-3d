@@ -68,7 +68,7 @@ export const shadowOneTwoSlipTwo: Exercise = {
   ],
   contacts: footing,
   thumbT: (SECOND.hit + SECOND.end) / 2 / DURATION,
-  view: 'threeQuarter',
+  view: 'front',
   steps: [
     'ตั้งการ์ด แล้วออกแย็บต่อด้วยหมัดตรง โดยหมัดหน้ากลับถึงคางก่อนหมัดหลังถึงเป้า',
     'ดึงหมัดหลังกลับพร้อมย่อเข่าและบิดลำตัว หลบศีรษะออกไปทางมือหลัง',

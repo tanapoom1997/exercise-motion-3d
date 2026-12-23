@@ -92,7 +92,7 @@ export const shadowJabFootwork: Exercise = {
     ...planted(false, [[0, REAR_IN.up], [REAR_IN.down, REAR_OUT.up], [REAR_OUT.down, DURATION]]),
   ],
   thumbT: (LEAD_IN.down + REAR_IN.up) / 2 / DURATION,
-  view: 'threeQuarter',
+  view: 'side',
   steps: [
     'ตั้งการ์ด: เท้าหน้านำ ย่อเข่า เก็บคาง และยกหมัดทั้งสองป้องคาง',
     'ถีบพื้นด้วยจมูกเท้าหลัง ก้าวเท้าหน้าไปข้างหน้าสั้น ๆ พร้อมออกแย็บให้ถึงเป้าตอนเท้าแตะพื้น',
