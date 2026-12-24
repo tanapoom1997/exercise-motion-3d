@@ -226,8 +226,36 @@ describe('กรอบภาพตลอดรอบของท่า', () => {
   })
 })
 
-it('แตะเลื่อนหน้าขึ้นลงผ่านภาพได้ ส่วนการลากแนวนอนยังหมุนตัวละคร', () => {
-  expect(canvas.style.touchAction).toBe('pan-y')
+describe('แตะที่ภาพบนมือถือ', () => {
+  const touch = (type: string, clientX: number, clientY: number) =>
+    canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX, clientY, bubbles: true }))
+  beforeEach(() => {
+    // jsdom ไม่มี API จับนิ้วไว้กับภาพ
+    Object.assign(canvas, { setPointerCapture() {}, releasePointerCapture() {} })
+  })
+
+  it('เลื่อนหน้าขึ้นลงผ่านภาพได้', () => {
+    expect(canvas.style.touchAction).toBe('pan-y')
+  })
+
+  it('ลากแล้วหมุนตัวละคร และอยู่มุมนั้นเมื่อยกนิ้ว', () => {
+    const { position } = lastRender()[1]
+    const before = position.clone()
+    touch('pointerdown', 200, 200)
+    touch('pointermove', 120, 200)
+    touch('pointerup', 120, 200)
+    expect(position.distanceTo(before)).toBeGreaterThan(0.5)
+  })
+
+  it('เมื่อเบราว์เซอร์รับช่วงไปเลื่อนหน้า มุมกล้องกลับไปเท่าก่อนแตะ', () => {
+    const { position } = lastRender()[1]
+    const before = position.clone()
+    touch('pointerdown', 200, 200)
+    touch('pointermove', 198, 185)
+    expect(position.distanceTo(before)).toBeGreaterThan(0.01)
+    touch('pointercancel', 198, 185)
+    expect(position.distanceTo(before)).toBeLessThan(1e-6)
+  })
 })
 
 it('พื้นจางหายสนิทที่ขอบโดยไม่มีค่าสีเสีย', () => {

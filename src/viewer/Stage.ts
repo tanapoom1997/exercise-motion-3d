@@ -67,6 +67,8 @@ export class Stage {
   #extents: Extent[] = []
   /** จุดหมุนและระยะที่เห็นครบทั้งรอบจากทุกทิศ ตามขนาดจอปัจจุบัน */
   #orbit = { target: new Vector3(), distance: NEAREST }
+  /** ตำแหน่งกล้องตอนเริ่มแตะ */
+  readonly #touched = new Vector3()
   #time = 0
   #frame = 0
   #disposed = false
@@ -105,6 +107,8 @@ export class Stage {
 
     canvas.addEventListener('webglcontextlost', this.#handleContextLost)
     canvas.addEventListener('keydown', this.#handleKey)
+    canvas.addEventListener('pointerdown', this.#handleTouch)
+    canvas.addEventListener('pointercancel', this.#handleScroll)
     document.addEventListener('visibilitychange', this.#handleVisibility)
   }
 
@@ -194,6 +198,8 @@ export class Stage {
     // ถอด listener ก่อน เพราะการคืน context ทำให้เกิด webglcontextlost เหมือนกัน
     this.#canvas.removeEventListener('webglcontextlost', this.#handleContextLost)
     this.#canvas.removeEventListener('keydown', this.#handleKey)
+    this.#canvas.removeEventListener('pointerdown', this.#handleTouch)
+    this.#canvas.removeEventListener('pointercancel', this.#handleScroll)
     document.removeEventListener('visibilitychange', this.#handleVisibility)
     this.#controls.dispose()
     this.#figure.dispose()
@@ -236,6 +242,16 @@ export class Stage {
     this.#camera.position.copy(this.#controls.target).addScaledVector(direction, fit * zoom)
     this.#controls.update()
     this.#invalidate()
+  }
+
+  readonly #handleTouch = () => {
+    this.#touched.copy(this.#camera.position)
+  }
+
+  /** เบราว์เซอร์รับช่วงการแตะไปเลื่อนหน้า ระยะที่ลากไปก่อนหน้านั้นจึงไม่นับเป็นการหมุน */
+  readonly #handleScroll = () => {
+    this.#camera.position.copy(this.#touched)
+    this.#controls.update()
   }
 
   readonly #handleKey = (event: KeyboardEvent) => {
