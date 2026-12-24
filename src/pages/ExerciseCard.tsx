@@ -1,9 +1,10 @@
 import { PersonStanding } from 'lucide-react'
 import { Link } from 'react-router'
-import { DIFFICULTY_NAMES, EQUIPMENT_NAMES, MUSCLE_NAMES } from '../exercises/labels'
+import { DIFFICULTY_NAMES, EQUIPMENT_NAMES } from '../exercises/labels'
 import type { Exercise, Phase } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
 import type { FromLibrary } from './BackToLibrary'
+import { MuscleName } from './MuscleName'
 
 /**
  * การ์ดเป็นลิงก์ไปหน้าท่าทั้งใบ
@@ -35,9 +36,9 @@ export function ExerciseCard({ exercise, image, failed, muscle, from }: {
         <h3 className="text-lg leading-snug font-medium text-foreground group-hover:underline group-hover:underline-offset-4">{nameTh}</h3>
         <p lang="en">{nameEn}</p>
         <ul aria-label="กล้ามเนื้อหลัก" className="flex flex-wrap gap-x-3 gap-y-0.5 text-foreground">
-          {primary.map((m) => <MuscleName key={m} name={MUSCLE_NAMES[m]} dot="bg-(--muscle-primary)" />)}
+          {primary.map((m) => <MuscleName key={m} muscle={m} use="primary" />)}
           {muscle && !primary.includes(muscle) && secondary.includes(muscle) && (
-            <MuscleName name={`${MUSCLE_NAMES[muscle]} (รอง)`} dot="bg-(--muscle-secondary)" />
+            <MuscleName muscle={muscle} use="secondary" note=" (รอง)" />
           )}
         </ul>
         <p className="flex flex-wrap gap-x-3">
@@ -46,16 +47,6 @@ export function ExerciseCard({ exercise, image, failed, muscle, from }: {
         </p>
       </div>
     </Link>
-  )
-}
-
-/** จุดสีเดียวกับที่ระบายบนตัวละคร จึงอ่านภาพได้ว่าสีส้มคือมัดไหน */
-function MuscleName({ name, dot }: { name: string; dot: string }) {
-  return (
-    <li className="flex items-center gap-1.5">
-      <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} />
-      {name}
-    </li>
   )
 }
 

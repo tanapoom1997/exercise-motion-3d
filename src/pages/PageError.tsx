@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTitle } from './title'
 
-/** ขึ้นแทนหน้าที่เปิดไม่สำเร็จ เช่น เน็ตหลุดก่อนโหลดตัวแสดงผล */
+/** ขึ้นแทนหน้าที่พังระหว่างแสดง ส่วนที่รู้ว่าเสียได้ เช่น ตัวแสดงผล ดักไว้ในหน้านั้นเองแล้ว */
 export function PageError() {
   useTitle('เปิดหน้านี้ไม่สำเร็จ')
   return (

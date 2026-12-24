@@ -2,13 +2,19 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exercises } from '../exercises'
+import { exercises, getExercise } from '../exercises'
+import { CATEGORIES } from '../exercises/categories'
+import { DIFFICULTY_NAMES, EQUIPMENT_NAMES, MUSCLE_NAMES } from '../exercises/labels'
 import type { Exercise } from '../exercises/types'
 import * as app from '../router'
 
 // jsdom ไม่มี WebGL
+const broken = vi.hoisted(() => ({ graphics: false, model: false }))
 vi.mock('../viewer/Stage', () => ({
   Stage: class {
+    constructor() {
+      if (broken.graphics) throw new Error('Error creating WebGL context.')
+    }
     setExercise() {}
     setTime() {}
     setView() {}
@@ -16,7 +22,12 @@ vi.mock('../viewer/Stage', () => ({
     dispose() {}
   },
 }))
-vi.mock('../figure/anatomy', () => ({ loadBody: async () => ({}) }))
+vi.mock('../figure/anatomy', () => ({
+  loadBody: async () => {
+    if (broken.model) throw new TypeError('Failed to fetch')
+    return {}
+  },
+}))
 const thumbnails = vi.hoisted(() => ({ render: vi.fn<(e: Exercise) => Promise<string>>() }))
 vi.mock('../viewer/thumbnails', () => ({ renderThumbnail: thumbnails.render }))
 
@@ -42,6 +53,7 @@ const card = (name: string) => screen.getByRole('heading', { level: 3, name }).c
 const pick = (label: string, option: string) => user.selectOptions(screen.getByRole('combobox', { name: label }), option)
 
 beforeEach(() => {
+  Object.assign(broken, { graphics: false, model: false })
   thumbnails.render.mockReset().mockImplementation(async (e) => `data:image/webp,${e.id}`)
 })
 afterEach(() => {
@@ -272,15 +284,96 @@ describe('ภาพบนการ์ด', () => {
 
 const loaded = () => screen.findByRole('img', { name: /^ตัวละคร 3D/ })
 
+/** ช่องว่างหน้าไม้ยมกบนหน้าเว็บเป็นแบบไม่ตัดบรรทัด แต่ข้อความเหมือนในข้อมูล */
+const texts = (elements: HTMLElement[]) => elements.map((e) => e.textContent!.replaceAll('\u00a0', ' '))
+const section = (name: string) => within(screen.getByRole('region', { name }))
+const muscles = (name: string) => texts(within(screen.getByRole('list', { name })).getAllByRole('listitem'))
+
+/** คำอธิบายบนหน้าครบตามข้อมูลของท่า */
+function expectDetails({ category, difficulty, equipment, primary, secondary, steps, breathing, mistakes }: Exercise) {
+  const facts = texts(screen.getAllByRole('definition'))
+  expect(facts).toEqual([
+    CATEGORIES.find((c) => c.id === category)!.nameTh, DIFFICULTY_NAMES[difficulty], EQUIPMENT_NAMES[equipment],
+  ])
+  expect(muscles('กล้ามเนื้อหลัก')).toEqual(primary.map((m) => MUSCLE_NAMES[m]))
+  expect(muscles('กล้ามเนื้อรอง')).toEqual(secondary.map((m) => MUSCLE_NAMES[m]))
+  expect(texts(section('ขั้นตอน').getAllByRole('listitem'))).toEqual(steps)
+  expect(section('จังหวะหายใจ').getByText(breathing)).toBeInTheDocument()
+  expect(texts(section('ข้อผิดพลาดที่พบบ่อย').getAllByRole('listitem'))).toEqual(mistakes.map((m) => `${m.wrong} ${m.fix}`))
+}
+
 describe('หน้าท่า', () => {
-  it('เปิดได้ครบทุกท่า เห็นชื่อสองภาษาและตัวละครของท่านั้น', async () => {
-    for (const { id, nameTh, nameEn } of exercises) {
+  it('เปิดได้ครบทุกท่า เห็นชื่อสองภาษา คำอธิบายครบ และตัวละครของท่านั้น', async () => {
+    for (const exercise of exercises) {
+      const { id, nameTh, nameEn } = exercise
       const { unmount } = open(`/e/${id}`)
+      expectDetails(exercise)
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${nameTh} ${nameEn}`)
       expect(await loaded()).toHaveAccessibleName(`ตัวละคร 3D ทำท่า${nameTh} ลากหรือกดลูกศรเพื่อหมุน กดบวกหรือลบเพื่อซูม`)
       unmount()
       router!.dispose()
     }
+  })
+
+  it('แยกกล้ามเนื้อหลักกับรองด้วยข้อความที่เห็นบนหน้า ไม่พึ่งสีอย่างเดียว', () => {
+    open('/e/squat')
+    expect(screen.getByText('กล้ามเนื้อหลัก')).toBeVisible()
+    expect(screen.getByText('กล้ามเนื้อรอง')).toBeVisible()
+    expect(muscles('กล้ามเนื้อหลัก')).toEqual(['ต้นขาหน้า', 'ก้น'])
+    expect(muscles('กล้ามเนื้อรอง')).toEqual(['ต้นขาหลัง', 'หลังส่วนล่าง', 'หน้าท้อง'])
+  })
+
+  it('ไม้ยมกไม่หลุดไปขึ้นบรรทัดใหม่', () => {
+    open('/e/shadow-1-2-slip-2')
+    const written = screen.getByRole('main').textContent!
+    expect(written).toContain('หายใจออกสั้น\u00a0ๆ')
+    expect(written).not.toContain(' ๆ')
+  })
+
+  it('วางลิงก์ของท่าอื่นในช่องที่อยู่แล้วเริ่มอ่านจากบนสุด', async () => {
+    open('/e/jab')
+    await loaded()
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(500)
+    window.location.hash = '#/e/cross'
+    await screen.findByRole('heading', { level: 1, name: /หมัดตรง/ })
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0)
+  })
+
+  it('หัวข้อเรียงจากชื่อท่าลงไปทีละระดับ', async () => {
+    open('/e/deadlift')
+    await loaded()
+    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([
+      'H1 เดดลิฟต์ Deadlift', 'H2 ขั้นตอน', 'H2 จังหวะหายใจ', 'H2 ข้อผิดพลาดที่พบบ่อย',
+    ])
+  })
+
+  it('กด Tab แล้วไปทางกลับ ตัวละคร และปุ่มควบคุมตามลำดับบนหน้า', async () => {
+    open('/e/jab')
+    await loaded()
+    const stops: string[] = []
+    for (let i = 0; i < 9; i++) {
+      await user.tab()
+      const at = document.activeElement!
+      stops.push(at.closest('[role=radiogroup], [role=group]')?.getAttribute('aria-label') ?? at.getAttribute('aria-label') ?? at.textContent!.trim())
+    }
+    expect(stops).toEqual([
+      'กลับไปคลังท่า', 'มุมกล้อง', expect.stringMatching(/^ตัวละคร 3D ทำท่าแย็บ/), 'เวลาในรอบของท่า',
+      'จังหวะก่อนหน้า', 'หยุด', 'จังหวะถัดไป', 'ความเร็ว', 'การ์ด',
+    ])
+  })
+
+  it.each([
+    ['อุปกรณ์แสดงภาพ 3D ไม่ได้', 'graphics', 'อุปกรณ์นี้แสดงภาพ 3D ไม่ได้'],
+    ['โหลดโมเดลไม่ได้', 'model', 'โหลดตัวละครไม่สำเร็จ'],
+  ] as const)('%s แล้วยังอ่านคำอธิบายได้ครบและกลับคลังได้', async (_, part, message) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    broken[part] = true
+    open('/e/deadlift')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expectDetails(getExercise('deadlift')!)
+    await user.click(screen.getByRole('link', { name: 'กลับไปคลังท่า' }))
+    await waitFor(() => expect(cards()).toHaveLength(23))
   })
 
   it.each([
@@ -348,7 +441,39 @@ describe('หน้าท่า', () => {
   })
 })
 
-it.each([['หน้าคลัง', '/'], ['หน้าท่า', '/e/squat'], ['ท่าที่ไม่มี', '/e/unknown']])(
+describe('ตัวแสดงผลโหลดไม่ได้เพราะเน็ตหลุด', () => {
+  beforeEach(async () => {
+    vi.resetModules()
+    vi.doMock('../viewer/ExerciseViewer', () => { throw new TypeError('Failed to fetch dynamically imported module') })
+    ;({ createRouter } = await import('../router'))
+  })
+  afterEach(() => {
+    vi.doUnmock('../viewer/ExerciseViewer')
+    vi.resetModules()
+    createRouter = app.createRouter
+  })
+
+  it('เสียเฉพาะช่องภาพ คำอธิบายยังครบ', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    open('/e/deadlift')
+    expect(await screen.findByRole('alert')).toHaveTextContent('โหลดตัวละครไม่สำเร็จ')
+    expect(screen.getByRole('button', { name: 'โหลดหน้าใหม่' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('เดดลิฟต์')
+    expectDetails(getExercise('deadlift')!)
+  })
+})
+
+it('หน้าไม่พบบอกว่าอะไรหาย และพาไปแต่ละหมวดได้', async () => {
+  open('/e/unknown')
+  expect(texts(screen.getAllByRole('heading'))).toEqual(['ไม่พบท่านี้'])
+  const links = within(screen.getByRole('navigation', { name: 'หมวดท่า' })).getAllByRole('link')
+  expect(texts(links)).toEqual(['บอดี้เวท', 'คาร์ดิโอ', 'ฟรีเวท', 'มวย', 'ชกลม'])
+  await user.click(links[1])
+  await waitFor(() => expect(cards()).toEqual(['จัมปิงแจ็ก', 'เมาน์เทนไคลเมอร์', 'เบอร์พี']))
+  expect(address()).toBe('#/?category=cardio')
+})
+
+it.each([['หน้าคลัง', '/'], ['หน้าท่า', '/e/squat'], ['ท่าที่ไม่มี', '/e/unknown'], ['หน้าที่ไม่มี', '/nowhere']])(
   'ให้เครดิตโมเดลกายวิภาคตามสัญญาอนุญาต พร้อมลิงก์และบอกว่าดัดแปลง: %s', (_, path) => {
     open(path)
     const credit = screen.getByRole('contentinfo')
