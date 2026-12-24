@@ -18,7 +18,8 @@ export function App() {
           licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC Attribution 4.0 International</a>
         </span>
       </footer>
-      <ScrollRestoration />
+      {/* หน้าที่เปิดจากช่องที่อยู่มี key เป็น default เหมือนกันหมด จึงจำตำแหน่งแยกตามที่อยู่แทน */}
+      <ScrollRestoration getKey={({ key, pathname, search }) => (key === 'default' ? pathname + search : key)} />
     </div>
   )
 }

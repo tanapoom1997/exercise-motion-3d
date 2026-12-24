@@ -65,7 +65,7 @@
 | 8 | ✅ มวย | `feat/boxing-exercises` | Task 4b: 6 ท่าของหมวดมวยที่เหลือ | หมวดมวยครบ 7 ท่า | ดูท่า |
 | 9 | ✅ ชกลม | `feat/shadow-boxing` | Task 4b: 4 ท่าของหมวดชกลม | หมวดชกลมครบ 4 ท่า รวมเป็น 23 ท่า | ดูท่า |
 | 10 | ✅ หน้าคลัง | `feat/exercise-library` | Task 5: หน้าคลัง หมวด ค้นหา และกรอง | เลือกหมวดและหาท่าได้ | ดูหน้าตา |
-| 11 | หน้าท่า | `feat/exercise-page` | Task 5: หน้าท่าและหน้าไม่พบ | อ่านขั้นตอน การหายใจ และข้อผิดพลาดได้ | ดูหน้าตา |
+| 11 | ✅ หน้าท่า | `feat/exercise-page` | Task 5: หน้าท่าและหน้าไม่พบ | อ่านขั้นตอน การหายใจ และข้อผิดพลาดได้ | ดูหน้าตา |
 | 12 | จำนวนที่แนะนำ | `feat/recommended-amounts` | Task 6: store และส่วน "ควรทำกี่ครั้ง" | เลือกพื้นฐานกับระดับแล้วจำได้ | ดูหน้าตา |
 | 13 | ท่าโปรด | `feat/favorites` | Task 6: ท่าโปรด | บันทึกและกรองท่าโปรดได้ | ดูหน้าตา |
 | 14 | ชุดฝึก | `feat/workout-sets` | Task 6: ชุดฝึกและโน้ต | จัดชุดฝึกได้ครบ | ดูหน้าตา |
@@ -176,7 +176,7 @@ type Exercise = { id: string; nameTh: string; nameEn: string; category: Category
   difficulty: 'easy' | 'medium' | 'hard'; duration: number   // ความยากของท่า, วินาทีต่อรอบ
   unit: 'reps' | 'repsPerSide' | 'seconds' | 'rounds'; recommended: Record<Background, Record<Level, Dose>>
   keyframes: Keyframe[]; phases: Phase[]; contacts: { joint: Joint; segment: Segment; from: number; to: number }[]
-  thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: string[] }
+  thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: { wrong: string; fix: string }[] }
 type CameraView = 'front' | 'side' | 'back' | 'threeQuarter'
 class Stage { constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void); setExercise(e: Exercise): void
   setTime(t: number): void; setView(v: CameraView): void; resize(): void; dispose(): void }

@@ -8,11 +8,17 @@ import type { Body } from '../figure/anatomy'
 import { Figure } from '../figure/Figure'
 import { samplePose } from '../rig/solve'
 import type { Keyframe } from '../rig/types'
-import { fitDistance, framePose, motionBounds, viewDirection } from './camera'
+import { fitDistance, frameOrbit, framePose, motionBounds, motionExtents, viewDirection } from './camera'
+import type { Extent } from './camera'
 
 const FOV = 28
 /** ใกล้พอดูกล้ามเนื้อทีละมัด แต่ไม่ทะลุเข้าในตัว */
 const NEAREST = 1.2
+/**
+ * มุมที่ตัวละครสั้นลงมาก เช่น มองแพลงก์จากด้านหน้า เข้าใกล้กว่าระยะที่ครบทุกทิศ
+ * ถ้าต่างกันแค่เล็กน้อยใช้ระยะเดียวกันทุกมุม ลากหมุนแล้วจึงไม่ล้นขอบ
+ */
+const FORESHORTENED = 0.9
 const FLOOR_RADIUS = 1.9
 const KEY_TURN = Math.PI / 18
 const KEY_ZOOM = 0.9
@@ -58,6 +64,11 @@ export class Stage {
   readonly #rims = new Group()
   #keyframes: Keyframe[] = []
   #bounds = new Box3()
+  #extents: Extent[] = []
+  /** จุดหมุนและระยะที่เห็นครบทั้งรอบจากทุกทิศ ตามขนาดจอปัจจุบัน */
+  #orbit = { target: new Vector3(), distance: NEAREST }
+  /** ตำแหน่งกล้องตอนเริ่มแตะ */
+  readonly #touched = new Vector3()
   #time = 0
   #frame = 0
   #disposed = false
@@ -87,6 +98,8 @@ export class Stage {
 
     this.#controls = new OrbitControls(this.#camera, canvas)
     this.#controls.enablePan = false
+    // OrbitControls กันการเลื่อนหน้าทุกทิศ คืนแนวตั้งให้หน้าเว็บ มือถือจึงเลื่อนอ่านผ่านภาพได้ ส่วนแนวนอนยังหมุนตัวละคร
+    canvas.style.touchAction = 'pan-y'
     this.#controls.minDistance = NEAREST
     // หยุดก่อนถึงระดับพื้น กล้องจึงไม่มองทะลุจากใต้พื้น
     this.#controls.maxPolarAngle = Math.PI / 2 - 0.03
@@ -94,6 +107,8 @@ export class Stage {
 
     canvas.addEventListener('webglcontextlost', this.#handleContextLost)
     canvas.addEventListener('keydown', this.#handleKey)
+    canvas.addEventListener('pointerdown', this.#handleTouch)
+    canvas.addEventListener('pointercancel', this.#handleScroll)
     document.addEventListener('visibilitychange', this.#handleVisibility)
   }
 
@@ -117,6 +132,8 @@ export class Stage {
     const zoom = this.#zoom()
     this.#keyframes = exercise.keyframes
     this.#bounds = motionBounds(exercise.keyframes, exercise.equipment)
+    this.#extents = motionExtents(exercise.keyframes, exercise.equipment)
+    this.#frameOrbit()
     this.#dress(exercise)
     this.#place(this.#direction(), zoom)
     this.setTime(this.#time)
@@ -169,6 +186,7 @@ export class Stage {
     this.#renderer.setSize(width, height, false)
     this.#camera.aspect = width / height
     this.#camera.updateProjectionMatrix()
+    this.#frameOrbit()
     this.#place(this.#direction(), zoom)
   }
 
@@ -180,6 +198,8 @@ export class Stage {
     // ถอด listener ก่อน เพราะการคืน context ทำให้เกิด webglcontextlost เหมือนกัน
     this.#canvas.removeEventListener('webglcontextlost', this.#handleContextLost)
     this.#canvas.removeEventListener('keydown', this.#handleKey)
+    this.#canvas.removeEventListener('pointerdown', this.#handleTouch)
+    this.#canvas.removeEventListener('pointercancel', this.#handleScroll)
     document.removeEventListener('visibilitychange', this.#handleVisibility)
     this.#controls.dispose()
     this.#figure.dispose()
@@ -197,8 +217,16 @@ export class Stage {
     return direction.lengthSq() > 0 ? direction.normalize() : viewDirection('threeQuarter')
   }
 
+  #frameOrbit() {
+    if (this.#extents.length === 0) return
+    this.#orbit = frameOrbit(this.#extents, this.#bounds.getCenter(new Vector3()), FOV, this.#camera.aspect)
+  }
+
   #fit(direction: Vector3) {
-    return this.#bounds.isEmpty() ? NEAREST : fitDistance(this.#bounds, direction, FOV, this.#camera.aspect)
+    const { target, distance } = this.#orbit
+    if (this.#bounds.isEmpty()) return distance
+    const near = fitDistance(this.#bounds, direction, FOV, this.#camera.aspect, target)
+    return near < distance * FORESHORTENED ? near : distance
   }
 
   /** ระยะกล้องเทียบกับระยะที่เห็นพอดีทั้งตัว */
@@ -209,11 +237,21 @@ export class Stage {
 
   #place(direction: Vector3, zoom: number) {
     const fit = this.#fit(direction)
-    this.#controls.maxDistance = Math.max(fit * 1.5, NEAREST)
-    if (!this.#bounds.isEmpty()) this.#bounds.getCenter(this.#controls.target)
+    this.#controls.maxDistance = Math.max(this.#orbit.distance * 1.5, NEAREST)
+    this.#controls.target.copy(this.#orbit.target)
     this.#camera.position.copy(this.#controls.target).addScaledVector(direction, fit * zoom)
     this.#controls.update()
     this.#invalidate()
+  }
+
+  readonly #handleTouch = () => {
+    this.#touched.copy(this.#camera.position)
+  }
+
+  /** เบราว์เซอร์รับช่วงการแตะไปเลื่อนหน้า ระยะที่ลากไปก่อนหน้านั้นจึงไม่นับเป็นการหมุน */
+  readonly #handleScroll = () => {
+    this.#camera.position.copy(this.#touched)
+    this.#controls.update()
   }
 
   readonly #handleKey = (event: KeyboardEvent) => {

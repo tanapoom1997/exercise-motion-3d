@@ -28,6 +28,9 @@ export type CameraView = 'front' | 'side' | 'back' | 'threeQuarter'
 /** ช่วงเวลาที่ `segment` วางนิ่งบนพื้น โดย `joint` ต้องอยู่กับที่ */
 export type Contact = { joint: Joint; segment: Segment; from: number; to: number }
 
+/** ข้อผิดพลาดที่พบบ่อยกับวิธีแก้ `fix` ขึ้นต้นด้วย "ให้" */
+export type Mistake = { wrong: string; fix: string }
+
 export type Exercise = {
   id: string
   nameTh: string
@@ -51,5 +54,5 @@ export type Exercise = {
   view: CameraView
   steps: string[]
   breathing: string
-  mistakes: string[]
+  mistakes: Mistake[]
 }

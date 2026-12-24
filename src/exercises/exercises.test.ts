@@ -108,11 +108,17 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
 })
 
-it('ชื่อจังหวะของท่าคาร์ดิโอ ฟรีเวท มวย และชกลมสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+it('ชื่อจังหวะของทุกท่าสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
   // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
   const width = (label: string) => label.replace(/\p{M}/gu, '').length
-  const labels = exercises.filter((e) => ['cardio', 'freeWeight', 'boxing', 'shadowBoxing'].includes(e.category)).flatMap((e) => e.phases.map((p) => p.label))
+  const labels = exercises.flatMap((e) => e.phases.map((p) => p.label))
   expect(labels.filter((label) => width(label) > 10)).toEqual([])
+})
+
+it('คำอธิบายของท่าที่สลับการ์ดได้ไม่ระบุซ้ายขวา จึงถูกทั้งสองการ์ด', () => {
+  const texts = exercises.filter(hasStance).flatMap(({ steps, breathing, mistakes, phases }) =>
+    [...steps, breathing, ...mistakes.flatMap(({ wrong, fix }) => [wrong, fix]), ...phases.map((p) => p.label)])
+  expect(texts.filter((text) => /ซ้าย|ขวา|undefined/.test(text))).toEqual([])
 })
 
 // ท่าที่สลับการ์ดได้ต้องถูกต้องทั้งสองการ์ด
@@ -178,6 +184,10 @@ describe.each(cases)('%s', (_, exercise) => {
   it('คำอธิบายครบ', () => {
     expect(exercise.steps.length).toBeGreaterThanOrEqual(3)
     expect(exercise.mistakes.length).toBeGreaterThanOrEqual(2)
+    for (const { wrong, fix } of exercise.mistakes) {
+      expect(wrong.trim()).not.toBe('')
+      expect(fix, wrong).toMatch(/^ให้\S/)
+    }
     expect(exercise.breathing.trim()).not.toBe('')
     expect(exercise.primary.length).toBeGreaterThan(0)
     expect(exercise.primary.filter((m) => exercise.secondary.includes(m))).toEqual([])
