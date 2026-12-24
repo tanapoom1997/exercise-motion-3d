@@ -67,7 +67,8 @@ export const shadowOneTwoSlipTwo: Exercise = {
     { from: SECOND.end / DURATION, label: 'กลับการ์ด', breath: 'in' },
   ],
   contacts: footing,
-  thumbT: (SECOND.hit + SECOND.end) / 2 / DURATION,
+  // จากด้านหน้าหมัดพุ่งเข้าหากล้องจนอ่านไม่ออก จังหวะหลบจึงสื่อท่านี้ชัดกว่า
+  thumbT: (SLIP.deep + SLIP.end) / 2 / DURATION,
   view: 'front',
   steps: [
     'ตั้งการ์ด แล้วออกแย็บต่อด้วยหมัดตรง โดยหมัดหน้ากลับถึงคางก่อนหมัดหลังถึงเป้า',

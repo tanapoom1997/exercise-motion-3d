@@ -6,7 +6,8 @@ if (typeof window !== 'undefined') {
   const { cleanup } = await import('@testing-library/react')
   afterEach(cleanup)
 
-  // API ของเบราว์เซอร์ที่ jsdom ไม่มี แต่ component ของ Radix และตัวแสดงผลเรียกใช้
+  // API ของเบราว์เซอร์ที่ jsdom ไม่มี แต่ router, component ของ Radix และตัวแสดงผลเรียกใช้
+  window.scrollTo = () => {}
   window.ResizeObserver ??= class {
     observe() {}
     unobserve() {}

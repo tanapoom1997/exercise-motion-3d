@@ -1,6 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { exercises } from '../exercises'
+import { createRouter } from '../router'
 import { Sheet, TIMES } from './Sheet'
 
 // jsdom ไม่มี WebGL และวาดลง canvas ไม่ได้
@@ -43,4 +45,13 @@ it('เรียง 6 ช่วงเวลาของทุกท่าจา�
   expect(stage.setTime.mock.calls.slice(0, 6).map(([t]) => t)).toEqual(TIMES)
   unmount()
   expect(stage.dispose).toHaveBeenCalledOnce()
+})
+
+it('เปิดจาก #/dev/sheet/<id> เห็นเฉพาะท่านั้น', async () => {
+  window.history.replaceState(null, '', '#/dev/sheet/lunge')
+  const router = createRouter()
+  render(<RouterProvider router={router} />)
+  expect(await screen.findByRole('region', { name: 'ลันจ์ Lunge' })).toBeInTheDocument()
+  expect(screen.getAllByRole('region')).toHaveLength(1)
+  router.dispose()
 })

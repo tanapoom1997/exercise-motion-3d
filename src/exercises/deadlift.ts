@@ -1,4 +1,4 @@
-import { gripPoint } from '../figure/props'
+import { gripPoint } from '../figure/grip'
 import { solvePose, symmetric } from '../rig/solve'
 import type { Keyframe, Pose } from '../rig/types'
 import { easedTime } from './pace'

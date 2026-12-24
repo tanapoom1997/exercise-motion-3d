@@ -1,11 +1,10 @@
 import { CylinderGeometry, Vector3 } from 'three'
 import type { BufferGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { SIDES, sideSign } from '../rig/skeleton'
-import type { Side, SolvedPose, Vec3 } from '../rig/types'
+import { SIDES } from '../rig/skeleton'
+import type { SolvedPose } from '../rig/types'
+import { gripPoint } from './grip'
 
-/** กลางด้ามจับในพิกัดของมือซ้าย มือขวากลับด้านตามแกน X */
-export const GRIP: Vec3 = [-0.027, -0.092, 0]
 /** รัศมีด้ามดัมเบลและบาร์เบล (เมตร) */
 export const HANDLE_RADIUS = 0.0135
 
@@ -29,11 +28,6 @@ export const PROPS = {
     ...pair(0.225, 0.04, 0.675, 64), ...pair(0.17, 0.03, 0.715, 64), ...pair(0.036, 0.03, 0.75),
   ],
 } satisfies Record<string, Disc[]>
-
-/** กลางกำมือในพิกัดของท่า */
-export const gripPoint = ({ joints, rotations }: SolvedPose, side: Side) =>
-  new Vector3(sideSign(side) * GRIP[0], GRIP[1], GRIP[2])
-    .applyQuaternion(rotations[`hand${side}`]).add(joints[`wrist${side}`])
 
 /** ตำแหน่งและแนวด้ามของอุปกรณ์แต่ละชิ้นที่ตัวละครถืออยู่ */
 export function heldProps(kind: PropKind, pose: SolvedPose): { discs: Disc[]; center: Vector3; axis: Vector3 }[] {
