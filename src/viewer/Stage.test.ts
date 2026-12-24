@@ -166,6 +166,70 @@ it.each([['จอคอม', 900, 560], ['มือถือ', 328, 320]])('เ�
   }
 })
 
+describe('กรอบภาพตลอดรอบของท่า', () => {
+  // ผิวมีจุดถี่มาก ดูทุก 11 จุดก็ยังถึงปลายมือเท้า และจัดท่าครั้งเดียวต่อช่วงเวลาแล้วมองจากทุกมุม เทสต์จึงไม่ช้า
+  const vertices = Array.from({ length: Math.ceil(body.geometry.attributes.position.count / 11) }, (_, k) => k * 11)
+  const sizes = [['จอคอม', 800, 640], ['มือถือ', 328, 290]] as const
+  const resizeTo = (width: number, height: number) => {
+    vi.spyOn(canvas, 'clientWidth', 'get').mockReturnValue(width)
+    vi.spyOn(canvas, 'clientHeight', 'get').mockReturnValue(height)
+    stage.resize()
+  }
+
+  it('เบอร์พีไม่ดูตัวเล็กบนมือถือ แม้กรอบต้องครอบทั้งนอนราบและกระโดด', () => {
+    stage.setExercise(getExercise('burpee')!)
+    resizeTo(328, 290)
+    stage.setView('threeQuarter')
+    const tall = Array.from({ length: 24 }, (_, i) => {
+      stage.setTime(i / 24)
+      nextFrame()
+      const [scene, camera] = lastRender()
+      camera.updateMatrixWorld()
+      const y = (name: string) => scene.getObjectByName(name)!.getWorldPosition(new Vector3()).project(camera).y
+      return (y('head') - y('toesL')) / 2
+    })
+    expect(Math.max(...tall)).toBeGreaterThan(0.55)
+  })
+
+  it.each(exercises.map((e) => [e.nameEn, e] as const))('เห็นครบทั้งตัวจากทุกมุมและไม่ถูกตัดเมื่อหมุนต่อไปรอบตัว: %s', (_, exercise) => {
+    stage.setExercise(exercise)
+    const points: Vector3[] = []
+    for (let i = 0; i < 12; i++) {
+      stage.setTime((i + 0.5) / 12)
+      nextFrame()
+      const figure = { object: lastRender()[0] } as never
+      points.push(...posedPoints(figure, vertices), ...propsIn(figure).flatMap(propPoints))
+    }
+    /** ขอบไกลสุดจากกลางภาพ 1 คือชนขอบภาพ */
+    const edge = () => {
+      const camera = lastRender()[1]
+      camera.updateMatrixWorld()
+      const p = new Vector3()
+      return points.reduce((most, at) => {
+        p.copy(at).project(camera)
+        return Math.max(most, Math.abs(p.x), Math.abs(p.y))
+      }, 0)
+    }
+    for (const [size, width, height] of sizes) {
+      resizeTo(width, height)
+      for (const view of ['front', 'side', 'back', 'threeQuarter'] as const) {
+        stage.setView(view)
+        expect(edge(), `${size} ${view}`).toBeLessThan(1)
+      }
+      // เปิดมาแล้วลากหมุนไปรอบตัว โดยไม่ซูม
+      stage.setView(exercise.view)
+      for (let turned = 0; turned < 36; turned += 3) {
+        for (let i = 0; i < 3; i++) canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+        expect(edge(), `${size} หมุนไป ${(turned + 3) * 10}°`).toBeLessThan(1)
+      }
+    }
+  })
+})
+
+it('แตะเลื่อนหน้าขึ้นลงผ่านภาพได้ ส่วนการลากแนวนอนยังหมุนตัวละคร', () => {
+  expect(canvas.style.touchAction).toBe('pan-y')
+})
+
 it('พื้นจางหายสนิทที่ขอบโดยไม่มีค่าสีเสีย', () => {
   const floor = lastRender()[0].getObjectByName('floor') as Mesh
   const alpha = Array.from({ length: floor.geometry.getAttribute('color').count }, (_, i) =>
