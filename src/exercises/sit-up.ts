@@ -58,7 +58,7 @@ export const sitUp: Exercise = {
   ],
   phases: [
     { from: 0, label: 'ม้วนตัวขึ้น', breath: 'out' },
-    { from: 0.45, label: 'วางหลังลงทีละส่วน', breath: 'in' },
+    { from: 0.45, label: 'วางหลังลง', breath: 'in' },
   ],
   contacts: SIDES.flatMap((s): Contact[] => [
     { joint: `ball${s}`, segment: `toes${s}`, from: 0, to: 1 },

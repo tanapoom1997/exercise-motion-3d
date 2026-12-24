@@ -108,10 +108,10 @@ it('จำนวนที่แนะนำตรงกับตารางใ�
     [id, [...written(recommended.none), ...written(recommended.trained)].join(' ')]))).toEqual(DOSES)
 })
 
-it('ชื่อจังหวะของท่าคาร์ดิโอ ฟรีเวท มวย และชกลมสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
+it('ชื่อจังหวะของทุกท่าสั้นพอจะอยู่บรรทัดเดียวบนจอกว้าง 360px ภาพจึงไม่ขยับระหว่างรอบ', () => {
   // นับเฉพาะตัวที่กินที่แนวนอน ไม่นับสระบนล่างและวรรณยุกต์ วัดจากเบราว์เซอร์แล้วได้ไม่เกิน 10 ตัว
   const width = (label: string) => label.replace(/\p{M}/gu, '').length
-  const labels = exercises.filter((e) => ['cardio', 'freeWeight', 'boxing', 'shadowBoxing'].includes(e.category)).flatMap((e) => e.phases.map((p) => p.label))
+  const labels = exercises.flatMap((e) => e.phases.map((p) => p.label))
   expect(labels.filter((label) => width(label) > 10)).toEqual([])
 })
 
