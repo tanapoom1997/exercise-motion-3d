@@ -115,6 +115,12 @@ it('ชื่อจังหวะของทุกท่าสั้นพอ�
   expect(labels.filter((label) => width(label) > 10)).toEqual([])
 })
 
+it('คำอธิบายของท่าที่สลับการ์ดได้ไม่ระบุซ้ายขวา จึงถูกทั้งสองการ์ด', () => {
+  const texts = exercises.filter(hasStance).flatMap(({ steps, breathing, mistakes, phases }) =>
+    [...steps, breathing, ...mistakes.flatMap(({ wrong, fix }) => [wrong, fix]), ...phases.map((p) => p.label)])
+  expect(texts.filter((text) => /ซ้าย|ขวา|undefined/.test(text))).toEqual([])
+})
+
 // ท่าที่สลับการ์ดได้ต้องถูกต้องทั้งสองการ์ด
 const cases = exercises.flatMap((e) => [
   [e.nameEn, e] as const,
@@ -178,6 +184,10 @@ describe.each(cases)('%s', (_, exercise) => {
   it('คำอธิบายครบ', () => {
     expect(exercise.steps.length).toBeGreaterThanOrEqual(3)
     expect(exercise.mistakes.length).toBeGreaterThanOrEqual(2)
+    for (const { wrong, fix } of exercise.mistakes) {
+      expect(wrong.trim()).not.toBe('')
+      expect(fix, wrong).toMatch(/^ให้\S/)
+    }
     expect(exercise.breathing.trim()).not.toBe('')
     expect(exercise.primary.length).toBeGreaterThan(0)
     expect(exercise.primary.filter((m) => exercise.secondary.includes(m))).toEqual([])

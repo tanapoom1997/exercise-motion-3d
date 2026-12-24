@@ -56,7 +56,7 @@ it('ข้อความไม่ระบุซ้ายหรือขวา 
   const shadow = exercises.filter((e) => e.category === 'shadowBoxing')
   expect(shadow).toHaveLength(4)
   for (const { nameTh, steps, mistakes, breathing, phases } of shadow) {
-    expect([nameTh, breathing, ...steps, ...mistakes, ...phases.map((p) => p.label)].filter((s) => /ซ้าย|ขวา/.test(s))).toEqual([])
+    expect([nameTh, breathing, ...steps, ...mistakes.flatMap((m) => [m.wrong, m.fix]), ...phases.map((p) => p.label)].filter((s) => /ซ้าย|ขวา/.test(s))).toEqual([])
   }
 })
 

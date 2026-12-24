@@ -176,7 +176,7 @@ type Exercise = { id: string; nameTh: string; nameEn: string; category: Category
   difficulty: 'easy' | 'medium' | 'hard'; duration: number   // ความยากของท่า, วินาทีต่อรอบ
   unit: 'reps' | 'repsPerSide' | 'seconds' | 'rounds'; recommended: Record<Background, Record<Level, Dose>>
   keyframes: Keyframe[]; phases: Phase[]; contacts: { joint: Joint; segment: Segment; from: number; to: number }[]
-  thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: string[] }
+  thumbT: number; view: CameraView; steps: string[]; breathing: string; mistakes: { wrong: string; fix: string }[] }
 type CameraView = 'front' | 'side' | 'back' | 'threeQuarter'
 class Stage { constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void); setExercise(e: Exercise): void
   setTime(t: number): void; setView(v: CameraView): void; resize(): void; dispose(): void }
