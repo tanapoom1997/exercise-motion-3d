@@ -69,9 +69,9 @@ describe('หมวดในหน้าคลัง', () => {
     open()
     expect(screen.getByRole('heading', { level: 1, name: 'คลังท่าออกกำลังกาย 3D' })).toBeInTheDocument()
     expect(groups()).toEqual([
-      { name: 'บอดี้เวท', items: ['สควอต', 'ลันจ์', 'วิดพื้น', 'แพลงก์', 'ซิตอัพ', 'กลูตบริดจ์'] },
+      { name: 'บอดี้เวท', items: ['สควอต', 'ลันจ์', 'วิดพื้น', 'แพลงก์', 'ซิตอัพ', 'กลูตบริดจ์', 'ซูเปอร์แมน', 'เขย่งปลายเท้า'] },
       { name: 'คาร์ดิโอ', items: ['จัมปิงแจ็ก', 'เมาน์เทนไคลเมอร์', 'เบอร์พี'] },
-      { name: 'ฟรีเวท', items: ['เดดลิฟต์', 'ไบเซปเคิร์ล', 'โชลเดอร์เพรส', 'ดัมเบลโรว์', 'บาร์เบลโรว์'] },
+      { name: 'ฟรีเวท', items: ['เดดลิฟต์', 'ไบเซปเคิร์ล', 'โชลเดอร์เพรส', 'ดัมเบลโรว์', 'บาร์เบลโรว์', 'โรมาเนียนเดดลิฟต์'] },
       { name: 'มวย', items: ['ท่ายืนและตั้งการ์ด', 'แย็บ', 'หมัดตรง', 'ฮุกหน้า', 'ฮุกหลัง', 'อัปเปอร์คัตหน้า', 'อัปเปอร์คัตหลัง'] },
       { name: 'ชกลม', items: ['ฟุตเวิร์กกับแย็บ', 'คอมโบ 1-2', 'คอมโบ 1-2-3', 'คอมโบ 1-2-หลบ-2'] },
     ])
@@ -81,7 +81,7 @@ describe('หมวดในหน้าคลัง', () => {
   it('แถบหมวดบอกจำนวนท่าของแต่ละหมวด', () => {
     open()
     expect(categories().getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'ทั้งหมด 25 ท่า', 'บอดี้เวท 6 ท่า', 'คาร์ดิโอ 3 ท่า', 'ฟรีเวท 5 ท่า', 'มวย 7 ท่า', 'ชกลม 4 ท่า',
+      'ทั้งหมด 28 ท่า', 'บอดี้เวท 8 ท่า', 'คาร์ดิโอ 3 ท่า', 'ฟรีเวท 6 ท่า', 'มวย 7 ท่า', 'ชกลม 4 ท่า',
     ])
   })
 
@@ -96,7 +96,7 @@ describe('หมวดในหน้าคลัง', () => {
 
   it('หมวดที่ไม่รู้จักใน URL แสดงทั้งหมด', () => {
     open('/?category=yoga')
-    expect(cards()).toHaveLength(25)
+    expect(cards()).toHaveLength(28)
     expect(category('ทั้งหมด')).toHaveAttribute('aria-current', 'page')
   })
 
@@ -147,7 +147,7 @@ describe('ค้นหาและกรอง', () => {
     await pick('อุปกรณ์', 'ดัมเบล')
     expect(cards()).toEqual(['ไบเซปเคิร์ล', 'โชลเดอร์เพรส', 'ดัมเบลโรว์'])
     await pick('อุปกรณ์', 'ทุกอุปกรณ์')
-    expect(cards()).toHaveLength(25)
+    expect(cards()).toHaveLength(28)
     expect(address()).toBe('#/')
   })
 
@@ -240,7 +240,7 @@ describe('ภาพบนการ์ด', () => {
     const waiting: ((image: string) => void)[] = []
     thumbnails.render.mockImplementation(() => new Promise((done) => waiting.push(done)))
     const { container } = open()
-    expect(cards()).toHaveLength(25)
+    expect(cards()).toHaveLength(28)
     await waitFor(() => expect(waiting).toHaveLength(1))
     expect(container.querySelectorAll('img')).toHaveLength(0)
     waiting[0]('data:image/webp,first')
@@ -377,7 +377,7 @@ describe('หน้าท่า', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expectDetails(getExercise('deadlift')!)
     await user.click(screen.getByRole('link', { name: 'กลับไปคลังท่า' }))
-    await waitFor(() => expect(cards()).toHaveLength(25))
+    await waitFor(() => expect(cards()).toHaveLength(28))
   })
 
   it.each([
@@ -419,7 +419,7 @@ describe('หน้าท่า', () => {
     open('/e/jab')
     await loaded()
     await user.click(screen.getByRole('link', { name: 'กลับไปคลังท่า' }))
-    await waitFor(() => expect(cards()).toHaveLength(25))
+    await waitFor(() => expect(cards()).toHaveLength(28))
   })
 
   it('จำการ์ดที่เลือกไว้เมื่อไปดูท่าอื่นแล้วกลับมา', async () => {
@@ -431,7 +431,7 @@ describe('หน้าท่า', () => {
     await loaded()
     expect(screen.queryByRole('radio', { name: 'ถนัดซ้าย' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'กลับไปคลังท่า' }))
-    await waitFor(() => expect(cards()).toHaveLength(25))
+    await waitFor(() => expect(cards()).toHaveLength(28))
     await user.click(card('หมัดตรง'))
     await loaded()
     expect(screen.getByRole('radio', { name: 'ถนัดซ้าย' })).toBeChecked()
@@ -441,7 +441,7 @@ describe('หน้าท่า', () => {
     open(path)
     expect(screen.getByRole('heading', { level: 1, name: /^ไม่พบ/ })).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'กลับไปคลังท่า' }))
-    await waitFor(() => expect(cards()).toHaveLength(25))
+    await waitFor(() => expect(cards()).toHaveLength(28))
   })
 })
 

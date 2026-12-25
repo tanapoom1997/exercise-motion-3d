@@ -38,6 +38,21 @@ describe('filterExercises', () => {
     expect(names({ muscle: 'lats' })).toEqual(['ดัมเบลโรว์', 'บาร์เบลโรว์'])
   })
 
+  it.each([
+    ['lowerBack', ['ซูเปอร์แมน', 'เดดลิฟต์'], 'โรมาเนียนเดดลิฟต์'],
+    ['hamstrings', ['เดดลิฟต์', 'โรมาเนียนเดดลิฟต์'], 'ซูเปอร์แมน'],
+    ['calves', ['เขย่งปลายเท้า'], undefined],
+  ] as const)('กรอง %s เจอท่าที่เพิ่มมาเพื่อมัดนี้เป็นท่าหลักก่อน', (muscle, main, helper) => {
+    const found = names({ muscle })
+    expect(found.slice(0, main.length)).toEqual(main)
+    if (helper) expect(found.slice(main.length)).toContain(helper)
+  })
+
+  it('ค้นหา "deadlift" เจอทั้งเดดลิฟต์และโรมาเนียนเดดลิฟต์', () => {
+    expect(names({ query: 'deadlift' })).toEqual(['เดดลิฟต์', 'โรมาเนียนเดดลิฟต์'])
+    expect(names({ query: 'romanian' })).toEqual(['โรมาเนียนเดดลิฟต์'])
+  })
+
   it('ช่องค้นหาที่มีแต่ช่องว่างไม่กรองอะไร ส่วนคำที่ไม่มีได้รายการว่าง', () => {
     expect(find({ query: '   ' })).toEqual(exercises)
     expect(find({ query: 'โยคะ' })).toEqual([])
@@ -53,7 +68,7 @@ describe('filterExercises', () => {
   })
 
   it('กรองอุปกรณ์และความยากได้', () => {
-    expect(names({ equipment: 'barbell' })).toEqual(['เดดลิฟต์', 'บาร์เบลโรว์'])
+    expect(names({ equipment: 'barbell' })).toEqual(['เดดลิฟต์', 'บาร์เบลโรว์', 'โรมาเนียนเดดลิฟต์'])
     expect(names({ equipment: 'dumbbells' })).toEqual(['ไบเซปเคิร์ล', 'โชลเดอร์เพรส', 'ดัมเบลโรว์'])
     expect(names({ difficulty: 'hard' })).toEqual(['เบอร์พี', 'เดดลิฟต์', 'คอมโบ 1-2-หลบ-2'])
   })
@@ -73,9 +88,9 @@ describe('filterExercises', () => {
 })
 
 describe('groupByCategory', () => {
-  it('แบ่งครบ 5 กลุ่มตามลำดับหมวด จำนวน 6/3/5/7/4', () => {
+  it('แบ่งครบ 5 กลุ่มตามลำดับหมวด จำนวน 8/3/6/7/4', () => {
     expect(groupByCategory(exercises).map((g) => [g.category, g.items.length])).toEqual([
-      ['bodyweight', 6], ['cardio', 3], ['freeWeight', 5], ['boxing', 7], ['shadowBoxing', 4],
+      ['bodyweight', 8], ['cardio', 3], ['freeWeight', 6], ['boxing', 7], ['shadowBoxing', 4],
     ])
   })
 
