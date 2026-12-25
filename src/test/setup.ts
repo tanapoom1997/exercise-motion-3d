@@ -8,6 +8,7 @@ if (typeof window !== 'undefined') {
 
   // API ของเบราว์เซอร์ที่ jsdom ไม่มี แต่ router, component ของ Radix และตัวแสดงผลเรียกใช้
   window.scrollTo = () => {}
+  Element.prototype.scrollIntoView ??= () => {}
   window.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
