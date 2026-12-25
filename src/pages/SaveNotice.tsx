@@ -17,9 +17,9 @@ function Notice() {
   if (closed) return null
   return (
     // Alert ตั้ง position ของตัวเอง จึงให้กรอบนอกเป็นตัวลอยติดขอบจอ
-    // หน้าท่าต้องไม่บังปุ่มใต้ตัวละคร จอแคบจึงขึ้นข้างบน ส่วนจอกว้างอยู่ในคอลัมน์คำอธิบาย
+    // หน้าท่าต้องไม่บังปุ่มใต้ตัวละคร จอแคบจึงขึ้นข้างบนถัดจากแถวปุ่มโปรด ส่วนจอกว้างอยู่ในคอลัมน์คำอธิบาย
     <div className={cn('z-30', besideViewer
-      ? 'max-lg:fixed max-lg:inset-x-4 max-lg:top-3 lg:sticky lg:bottom-3 lg:ml-auto lg:w-96 xl:w-108'
+      ? 'max-lg:fixed max-lg:inset-x-4 max-lg:top-17 lg:sticky lg:bottom-3 lg:ml-auto lg:w-96 xl:w-108'
       : 'sticky bottom-3 mx-auto w-full max-w-xl')}
     >
       <Alert className="py-3 pl-4 shadow-lg">

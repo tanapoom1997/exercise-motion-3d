@@ -216,7 +216,8 @@ describe('การ์ดท่า', () => {
   it('เปิดด้วยคีย์บอร์ดได้', async () => {
     open('/?category=cardio')
     search().focus()
-    // ตัวกรองสามช่อง แล้วถึงการ์ดใบแรก
+    // ท่าโปรดกับตัวกรองสามช่อง แล้วถึงการ์ดใบแรก
+    await user.tab()
     await user.tab()
     await user.tab()
     await user.tab()
@@ -351,17 +352,17 @@ describe('หน้าท่า', () => {
     ])
   })
 
-  it('กด Tab แล้วไปทางกลับ ตัวละคร และปุ่มควบคุมตามลำดับบนหน้า', async () => {
+  it('กด Tab แล้วไปทางกลับ ท่าโปรด ตัวละคร และปุ่มควบคุมตามลำดับบนหน้า', async () => {
     open('/e/jab')
     await loaded()
     const stops: string[] = []
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await user.tab()
       const at = document.activeElement!
       stops.push(at.closest('[role=radiogroup], [role=group]')?.getAttribute('aria-label') ?? at.getAttribute('aria-label') ?? at.textContent!.trim())
     }
     expect(stops).toEqual([
-      'กลับไปคลังท่า', 'มุมกล้อง', expect.stringMatching(/^ตัวละคร 3D ทำท่าแย็บ/), 'เวลาในรอบของท่า',
+      'กลับไปคลังท่า', 'ท่าโปรด แย็บ', 'มุมกล้อง', expect.stringMatching(/^ตัวละคร 3D ทำท่าแย็บ/), 'เวลาในรอบของท่า',
       'จังหวะก่อนหน้า', 'หยุด', 'จังหวะถัดไป', 'ความเร็ว', 'การ์ด',
     ])
   })

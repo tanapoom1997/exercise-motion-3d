@@ -2,16 +2,18 @@ import type { Muscle } from '../figure/parts'
 import { CATEGORIES } from './categories'
 import type { Category, Exercise } from './types'
 
-/** ค่าที่เป็น `null` หรือข้อความว่างคือไม่กรองข้อนั้น */
+/** ค่าที่เป็น `null` ข้อความว่าง หรือ `false` คือไม่กรองข้อนั้น */
 export type Filters = {
   category: Category | null
   query: string
+  /** เฉพาะท่าโปรด ซึ่งเป็นข้อมูลของผู้ใช้ ผู้เรียก `filterExercises` จึงเป็นผู้ส่งเฉพาะท่าเหล่านั้นมา */
+  favorite: boolean
   muscle: Muscle | null
   equipment: Exercise['equipment'] | null
   difficulty: Exercise['difficulty'] | null
 }
 
-export const NO_FILTERS: Filters = { category: null, query: '', muscle: null, equipment: null, difficulty: null }
+export const NO_FILTERS: Filters = { category: null, query: '', favorite: false, muscle: null, equipment: null, difficulty: null }
 
 /** ตัดตัวพิมพ์ ช่องว่าง และขีดทุกแบบ "push up" จึงตรงกับ "Push-up" และ "jab-cross" ตรงกับ "Jab–cross" */
 const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s\p{Pd}]+/gu, '')
