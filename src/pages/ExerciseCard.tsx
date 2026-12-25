@@ -1,8 +1,10 @@
 import { PersonStanding } from 'lucide-react'
 import { Link } from 'react-router'
+import { formatDose } from '../exercises/dose'
 import { DIFFICULTY_NAMES, EQUIPMENT_NAMES } from '../exercises/labels'
 import type { Exercise, Phase } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
+import { useLibrary } from '../store/library'
 import type { FromLibrary } from './BackToLibrary'
 import { MuscleName } from './MuscleName'
 
@@ -13,7 +15,9 @@ import { MuscleName } from './MuscleName'
 export function ExerciseCard({ exercise, image, failed, muscle, from }: {
   exercise: Exercise; image?: string; failed: boolean; muscle: Muscle | null; from: FromLibrary
 }) {
-  const { id, nameTh, nameEn, primary, secondary, difficulty, equipment, phases } = exercise
+  const { id, nameTh, nameEn, primary, secondary, difficulty, equipment, phases, unit, recommended } = exercise
+  const { background, level } = useLibrary((s) => s.profile)
+  const ready = useLibrary((s) => s.ready)
   return (
     <Link
       to={`/e/${id}`} state={from}
@@ -35,6 +39,10 @@ export function ExerciseCard({ exercise, image, failed, muscle, from }: {
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         <h3 className="text-lg leading-snug font-medium text-foreground group-hover:underline group-hover:underline-offset-4">{nameTh}</h3>
         <p lang="en">{nameEn}</p>
+        {/* จองบรรทัดไว้ระหว่างรอระดับที่บันทึกไว้ การ์ดจึงไม่ขยับเมื่อตัวเลขมา */}
+        <p className="min-h-6 text-base font-medium text-foreground tabular-nums">
+          {ready && formatDose(unit, recommended[background][level])}
+        </p>
         <ul aria-label="กล้ามเนื้อหลัก" className="flex flex-wrap gap-x-3 gap-y-0.5 text-foreground">
           {primary.map((m) => <MuscleName key={m} muscle={m} use="primary" />)}
           {muscle && !primary.includes(muscle) && secondary.includes(muscle) && (
@@ -42,7 +50,8 @@ export function ExerciseCard({ exercise, image, failed, muscle, from }: {
           )}
         </ul>
         <p className="flex flex-wrap gap-x-3">
-          <span>{DIFFICULTY_NAMES[difficulty]}</span>
+          {/* ขึ้นต้นด้วย "ท่า" เพราะ "ปานกลาง" เป็นชื่อระดับของผู้ฝึกด้วย */}
+          <span>ท่า{DIFFICULTY_NAMES[difficulty]}</span>
           {equipment !== 'none' && <span>{EQUIPMENT_NAMES[equipment]}</span>}
         </p>
       </div>

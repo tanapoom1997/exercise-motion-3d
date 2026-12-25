@@ -10,10 +10,11 @@ import { DIFFICULTY_NAMES, EQUIPMENT_NAMES } from '../exercises/labels'
 import { hasStance } from '../exercises/stance'
 import type { Exercise } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
+import { useLibrary } from '../store/library'
 import { BackToLibrary } from './BackToLibrary'
 import { MuscleName } from './MuscleName'
 import { NotFound } from './NotFound'
-import { useStance } from './stance'
+import { Recommendation } from './Recommendation'
 import { useTitle } from './title'
 
 // ตัวแสดงผลมี Three.js มาด้วย จึงโหลดเมื่อเปิดท่า ถ้าโหลดไม่ได้ให้เสียแค่ช่องภาพ คำอธิบายยังอ่านได้
@@ -36,7 +37,9 @@ export function ExercisePage() {
  * จอกว้างตรึงตัวละครไว้ซ้ายให้เห็นตลอดขณะเลื่อนอ่านทางขวา
  */
 function Details({ exercise }: { exercise: Exercise }) {
-  const { stance, setStance } = useStance()
+  const stance = useLibrary((s) => s.profile.stance)
+  const ready = useLibrary((s) => s.ready)
+  const setProfile = useLibrary((s) => s.setProfile)
   useTitle(exercise.nameTh)
   return (
     <main className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_27rem] xl:gap-x-14">
@@ -55,16 +58,23 @@ function Details({ exercise }: { exercise: Exercise }) {
         hasStance(exercise) && 'max-sm:h-[calc(100svh-13rem)] max-sm:min-h-120',
         'lg:sticky lg:top-16 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:mt-0 lg:h-[calc(100dvh-8rem)] lg:max-h-224 lg:min-h-112',
       )}>
-        <Suspense fallback={(
-          <p role="status" className="flex h-full items-center justify-center gap-2 rounded-2xl bg-(--stage) text-muted-foreground">
-            <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> กำลังโหลดตัวละคร
-          </p>
-        )}>
-          <ExerciseViewer exercise={exercise} stance={stance} onStanceChange={setStance} />
+        <Suspense fallback={<ViewerLoading />}>
+          {/* รอการ์ดที่บันทึกไว้ก่อน ตัวละครจึงไม่พลิกข้างหลังขึ้นมาแล้ว */}
+          {ready
+            ? <ExerciseViewer exercise={exercise} stance={stance} onStanceChange={(next) => setProfile({ stance: next })} />
+            : <ViewerLoading />}
         </Suspense>
       </div>
       <Instructions exercise={exercise} />
     </main>
+  )
+}
+
+function ViewerLoading() {
+  return (
+    <p role="status" className="flex h-full items-center justify-center gap-2 rounded-2xl bg-(--stage) text-muted-foreground">
+      <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> กำลังโหลดตัวละคร
+    </p>
   )
 }
 
@@ -115,9 +125,13 @@ function Muscles({ label, muscles, use }: { label: string; muscles: Muscle[]; us
 const keepRepeat = (text: string) => text.replaceAll(' ๆ', '\u00a0ๆ')
 
 /** หัวข้อเรียงต่อกันลงมา เพิ่มหัวข้อใหม่ได้โดยแทรก `Section` */
-function Instructions({ exercise: { steps, breathing, mistakes } }: { exercise: Exercise }) {
+function Instructions({ exercise }: { exercise: Exercise }) {
+  const { steps, breathing, mistakes } = exercise
   return (
     <div className="mt-8 flex flex-col gap-9 leading-relaxed lg:col-start-2 lg:row-start-3 lg:mt-10 lg:pb-10">
+      <Section title="ควรทำกี่ครั้ง">
+        <Recommendation exercise={exercise} />
+      </Section>
       <Section title="ขั้นตอน">
         <ol className="flex list-decimal flex-col gap-4 pl-7 marker:text-lg marker:font-semibold marker:text-muted-foreground">
           {steps.map((step) => <li key={step} className="pl-1">{keepRepeat(step)}</li>)}
