@@ -21,10 +21,9 @@ export function TraineeBar() {
           label="ระดับของคุณ" prefix="ระดับ" value={level} names={LEVEL_NAMES} onChange={(value) => setProfile({ level: value })}
         />
       </div>
-      {/* จอแคบขึ้นบรรทัดใหม่ระหว่างสองข้อ ไม่ตัดกลางคำ */}
       <p className="text-sm text-muted-foreground">
-        <span className="inline-block">แนวทางทั่วไป ไม่ใช่คำแนะนำทางการแพทย์</span>{' '}
-        <span className="inline-block">หยุดเมื่อเจ็บหรือท่าเริ่มเสีย</span>
+        <span className="block">แนวทางทั่วไป ยังไม่ผ่านการตรวจจากเทรนเนอร์หรือครูมวย</span>{' '}
+        <span className="block">ไม่ใช่คำแนะนำทางการแพทย์ หยุดเมื่อเจ็บหรือท่าเริ่มเสีย</span>
       </p>
     </div>
   )

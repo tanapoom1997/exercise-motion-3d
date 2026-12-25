@@ -182,9 +182,10 @@ describe('ตัวเลือกในหน้าคลัง', () => {
     expect(card('สควอต')).toHaveTextContent('ท่าง่าย')
   })
 
-  it('บอกว่าเป็นแนวทางทั่วไปและให้หยุดเมื่อเจ็บ โดยไม่อ้าง ACSM เพราะรวมมวยด้วย', () => {
+  it('บอกว่าเป็นแนวทางทั่วไป ยังไม่ผ่านการตรวจ และให้หยุดเมื่อเจ็บ โดยไม่อ้าง ACSM เพราะรวมมวยด้วย', () => {
     open()
     const text = plain(screen.getByRole('main').textContent)
+    expect(text).toContain('ยังไม่ผ่านการตรวจจากเทรนเนอร์หรือครูมวย')
     expect(text).toContain('แนวทางทั่วไป')
     expect(text).toContain('ไม่ใช่คำแนะนำทางการแพทย์')
     expect(text).toContain('หยุดเมื่อเจ็บหรือท่าเริ่มเสีย')
