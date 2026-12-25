@@ -240,7 +240,7 @@ function NoteField({ setId, item, name }: { setId: string; item: SetItem; name: 
   return (
     <div className="min-w-0 flex-1">
       <Textarea
-        ref={input} rows={1} aria-label={`โน้ต ${name}`} placeholder="โน้ต เช่น น้ำหนักที่ใช้"
+        ref={input} rows={1} aria-label={`โน้ต ${name}`} placeholder="โน้ต เช่น พัก 60 วินาที"
         className="min-h-11 resize-none px-3 md:text-base"
         value={draft.text}
         onChange={({ target }) => draft.change(target.value)}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ListPlus } from 'lucide-react'
+import { Check, ListPlus, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -66,20 +66,23 @@ function Choices({ exercise }: { exercise: Exercise }) {
         : (
           <div className="flex min-h-0 flex-col gap-5">
             {latest.length > 0 && (
-              <ul className="-mx-2 min-h-0 overflow-y-auto">
+              <ul className="-m-1 flex min-h-16 flex-col gap-2 overflow-y-auto p-1">
                 {latest.map(({ id: setId, name, items }) => (
                   <li key={setId}>
                     <Button
-                      variant="ghost" onClick={() => add(setId)}
-                      className="h-auto min-h-14 w-full flex-col items-start gap-0 px-2 py-2 text-left whitespace-normal"
+                      variant="outline" onClick={() => add(setId)}
+                      className="h-auto min-h-14 w-full justify-between gap-3 px-3 py-2 text-left whitespace-normal"
                     >
-                      <span className="text-lg leading-snug font-medium wrap-anywhere">{name}</span>{' '}
-                      <span className="flex items-center gap-x-3 text-sm font-normal text-muted-foreground">
-                        {items.length} ท่า
-                        {items.some((item) => item.exerciseId === id) && (
-                          <span className="flex items-center gap-1"><Check aria-hidden className="size-4" /> มีท่านี้แล้ว</span>
-                        )}
+                      <span className="min-w-0">
+                        <span className="block text-lg leading-snug wrap-anywhere">{name}</span>{' '}
+                        <span className="flex items-center gap-x-3 text-sm font-normal text-muted-foreground">
+                          {items.length} ท่า
+                          {items.some((item) => item.exerciseId === id) && (
+                            <span className="flex items-center gap-1"><Check aria-hidden className="size-4" /> มีท่านี้แล้ว</span>
+                          )}
+                        </span>
                       </span>
+                      <Plus aria-hidden className="size-5 text-muted-foreground" />
                     </Button>
                   </li>
                 ))}

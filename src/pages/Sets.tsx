@@ -64,7 +64,7 @@ function SetLink({ set, images, failed }: { set: WorkoutSet; images: ReadonlyMap
         <h2 className="text-xl font-semibold wrap-anywhere group-hover:underline group-hover:underline-offset-4 sm:text-2xl">{name}</h2>
         <p className="mt-0.5 line-clamp-2 text-muted-foreground">
           <span className="text-foreground">{items.length > 0 ? `${items.length} ท่า` : 'ยังไม่มีท่า'}</span>{' '}
-          <span className="ml-2">{exercises.map((e) => e.nameTh).join(', ')}</span>
+          <span className="ml-2">{exercises.map((e) => e.nameTh.replaceAll(' ', '\u00a0')).join(', ')}</span>
         </p>
       </div>
       {exercises.length > 0 && (

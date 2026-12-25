@@ -27,4 +27,6 @@ export function onOtherTabChange(follow: () => void) {
     // null คือล้างทั้งหมด
     if (key === KEY || key === null) follow()
   })
+  // หน้าที่เบราว์เซอร์พักไว้ตอนกดออกไปเว็บอื่นไม่ได้รับ event ข้างบน กลับมาแล้วจึงต้องอ่านใหม่
+  window.addEventListener('pageshow', ({ persisted }) => { if (persisted) follow() })
 }

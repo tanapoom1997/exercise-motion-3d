@@ -428,6 +428,14 @@ describe('แท็บอื่น', () => {
       expect(site.getState().ready).toBe(true)
     })
 
+  it('กลับมาที่หน้าที่เบราว์เซอร์พักไว้ ได้ข้อมูลที่แท็บอื่นแก้ระหว่างนั้น จึงไม่เขียนทับด้วยของเก่า', () => {
+    const site = openSite()
+    store(FULL)
+    // หน้าที่ถูกพักไม่ได้รับ event storage
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    expect(data(site.getState())).toEqual(FULL)
+  })
+
   it('key ของเว็บอื่นในโดเมนเดียวกันไม่เกี่ยว', () => {
     const site = openSite()
     store(FULL)

@@ -193,6 +193,17 @@ describe('หน้าชุดเดียว', () => {
     expect(savedLegs().items[0].amount).toBe(Number(result))
   })
 
+  it('แตะช่องจำนวนแล้วพิมพ์ทับได้เลย ไม่ต้องลบของเดิมก่อน', async () => {
+    await openWith('/sets/legs', THREE)
+    await user.click(button('เพิ่มครั้ง สควอต'))
+    await user.tab({ shift: true })
+    await user.keyboard('15')
+    expect(number('ครั้ง สควอต')).toHaveValue('15')
+    act(() => number('เซ็ต สควอต').focus())
+    await user.keyboard('4')
+    expect(number('เซ็ต สควอต')).toHaveValue('4')
+  })
+
   it('ลบทีละตัวจนว่างแล้วออกจากช่อง ได้ค่าก่อนเริ่มแก้ ไม่ใช่ค่าที่ค้างระหว่างลบ', async () => {
     await openWith('/sets/legs', THREE)
     await user.click(number('ครั้ง สควอต'))

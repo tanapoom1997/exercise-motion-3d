@@ -31,7 +31,7 @@ export function NumberField({ field, value, unit, of, step = 1, onSave }: {
       // ไม่ใช้ disabled เพราะโฟกัสจะหลุดเมื่อกดจนสุดช่วง
       <Button
         variant="ghost" aria-label={`${by > 0 ? 'เพิ่ม' : 'ลด'}${unit} ${of}`} aria-disabled={atEnd}
-        className="size-11 rounded-none aria-disabled:opacity-35"
+        className="size-11 rounded-none focus-visible:ring-inset aria-disabled:opacity-35"
         onClick={() => !atEnd && nudge(by)}
       >
         <Icon aria-hidden className="size-5" />
@@ -41,13 +41,15 @@ export function NumberField({ field, value, unit, of, step = 1, onSave }: {
   return (
     <div>
       <p aria-hidden className="mb-1 text-sm text-muted-foreground">{unit}</p>
-      <div className="flex overflow-hidden rounded-lg border border-input bg-input/30 focus-within:border-ring">
+      <div className="flex overflow-hidden rounded-lg border border-input bg-input/30 has-[input:focus]:border-ring has-[input:focus]:ring-3 has-[input:focus]:ring-ring/50">
         {change(-1, value <= 1)}
         <Input
           ref={input} role="spinbutton" inputMode="numeric" autoComplete="off" enterKeyHint="done"
           aria-label={`${unit} ${of}`} aria-valuenow={value} aria-valuemin={1} aria-valuemax={LIMITS[field]}
-          className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-center text-xl font-semibold tabular-nums md:text-xl"
+          className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-center text-xl font-semibold tabular-nums focus-visible:ring-0 md:text-xl"
           value={draft.text}
+          // แตะแล้วพิมพ์ทับได้เลย
+          onFocus={({ target }) => target.select()}
           onChange={({ target }) => draft.change(target.value)}
           onBlur={(event) => leftField(event) && draft.finish()}
           onKeyDown={(event) => {
