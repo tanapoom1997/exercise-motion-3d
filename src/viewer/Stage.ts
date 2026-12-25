@@ -1,6 +1,6 @@
 import {
-  AmbientLight, Box3, BufferAttribute, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
+  AmbientLight, Box3, BufferAttribute, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh,
+  MeshStandardMaterial, PerspectiveCamera, RingGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { CameraView, Exercise } from '../exercises/types'
@@ -16,12 +16,14 @@ const FOV = 28
 const NEAREST = 1.2
 /**
  * มุมที่ตัวละครสั้นลงมาก เช่น มองแพลงก์จากด้านหน้า เข้าใกล้กว่าระยะที่ครบทุกทิศ
- * ถ้าต่างกันแค่เล็กน้อยใช้ระยะเดียวกันทุกมุม ลากหมุนแล้วจึงไม่ล้นขอบ
+ * ถ้าต่างกันแค่เล็กน้อยใช้ระยะเดียวกันทุกมุม ลากหมุนแล้วขนาดตัวจึงคงที่
  */
 const FORESHORTENED = 0.9
 const FLOOR_RADIUS = 1.9
 const KEY_TURN = Math.PI / 18
 const KEY_ZOOM = 0.9
+/** ทิศต่างกันน้อยกว่านี้คือเศษจากการคำนวณ ไม่ใช่การหมุน */
+const SAME_DIRECTION = 1e-12
 
 const themeColor = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -68,6 +70,10 @@ export class Stage {
   #extents: Extent[] = []
   /** จุดหมุนและระยะที่เห็นครบทั้งรอบจากทุกทิศ ตามขนาดจอปัจจุบัน */
   #orbit = { target: new Vector3(), distance: NEAREST }
+  /** มุมที่เลือกไว้ล่าสุด ทิศที่มองอยู่ และระยะที่ผู้ใช้ซูมเทียบกับระยะที่เห็นทั้งตัว */
+  readonly #chosen = viewDirection('threeQuarter')
+  readonly #facing = this.#chosen.clone()
+  #zoom = 1
   /** ตำแหน่งกล้องตอนเริ่มแตะ */
   readonly #touched = new Vector3()
   #time = 0
@@ -106,7 +112,7 @@ export class Stage {
     this.#controls.minDistance = NEAREST
     // หยุดก่อนถึงระดับพื้น กล้องจึงไม่มองทะลุจากใต้พื้น
     this.#controls.maxPolarAngle = Math.PI / 2 - 0.03
-    this.#controls.addEventListener('change', this.#invalidate)
+    this.#controls.addEventListener('change', this.#handleMove)
 
     canvas.addEventListener('webglcontextlost', this.#handleContextLost)
     canvas.addEventListener('keydown', this.#handleKey)
@@ -132,13 +138,12 @@ export class Stage {
   }
 
   setExercise(exercise: Exercise) {
-    const zoom = this.#zoom()
     this.#keyframes = exercise.keyframes
     this.#bounds = motionBounds(exercise.keyframes, exercise.equipment)
     this.#extents = motionExtents(exercise.keyframes, exercise.equipment)
     this.#frameOrbit()
     this.#dress(exercise)
-    this.#place(this.#direction(), zoom)
+    this.#place()
     this.setTime(this.#time)
   }
 
@@ -177,20 +182,22 @@ export class Stage {
 
   /** หันกล้องไปมุมที่กำหนดและเห็นทั้งตัว แม้ผู้ใช้หมุนหรือซูมไว้ */
   setView(view: CameraView) {
-    this.#place(viewDirection(view), 1)
+    this.#chosen.copy(viewDirection(view))
+    this.#facing.copy(this.#chosen)
+    this.#zoom = 1
+    this.#place()
   }
 
   /** ปรับตามขนาดปัจจุบันของ `canvas` โดยคงทิศและระดับการซูม */
   resize() {
     const { clientWidth: width, clientHeight: height } = this.#canvas
     if (width === 0 || height === 0) return
-    const zoom = this.#zoom()
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.#renderer.setSize(width, height, false)
     this.#camera.aspect = width / height
     this.#camera.updateProjectionMatrix()
     this.#frameOrbit()
-    this.#place(this.#direction(), zoom)
+    this.#place()
   }
 
   /** คืนหน่วยความจำและ WebGL context ทั้งหมด */
@@ -215,35 +222,47 @@ export class Stage {
 
   // ---------- กล้อง ----------
 
-  #direction() {
-    const direction = this.#camera.position.clone().sub(this.#controls.target)
-    return direction.lengthSq() > 0 ? direction.normalize() : viewDirection('threeQuarter')
-  }
-
   #frameOrbit() {
     if (this.#extents.length === 0) return
     this.#orbit = frameOrbit(this.#extents, this.#bounds.getCenter(new Vector3()), FOV, this.#camera.aspect)
   }
 
-  #fit(direction: Vector3) {
+  /** ระยะที่เห็นทั้งตัวจาก `direction` เปลี่ยนต่อเนื่องตามทิศ */
+  #whole(direction: Vector3) {
     const { target, distance } = this.#orbit
     if (this.#bounds.isEmpty()) return distance
-    const near = fitDistance(this.#bounds, direction, FOV, this.#camera.aspect, target)
-    return near < distance * FORESHORTENED ? near : distance
+    return Math.min(distance, fitDistance(this.#bounds, direction, FOV, this.#camera.aspect, target))
   }
 
-  /** ระยะกล้องเทียบกับระยะที่เห็นพอดีทั้งตัว */
-  #zoom() {
-    const distance = this.#camera.position.distanceTo(this.#controls.target)
-    return distance > 0 ? distance / this.#fit(this.#direction()) : 1
+  /** ระยะกล้องของทิศที่มองอยู่ เริ่มจากระยะของมุมที่เลือก แล้วถอยเพิ่มเมื่อหมุนไปทิศที่ตัวละครยาวกว่า */
+  #distance() {
+    const chosen = this.#whole(this.#chosen)
+    const start = chosen < this.#orbit.distance * FORESHORTENED ? chosen : this.#orbit.distance
+    return Math.max(start, this.#whole(this.#facing))
   }
 
-  #place(direction: Vector3, zoom: number) {
-    const fit = this.#fit(direction)
+  #place() {
     this.#controls.maxDistance = Math.max(this.#orbit.distance * 1.5, NEAREST)
     this.#controls.target.copy(this.#orbit.target)
-    this.#camera.position.copy(this.#controls.target).addScaledVector(direction, fit * zoom)
+    this.#stand()
     this.#controls.update()
+    this.#invalidate()
+  }
+
+  #stand() {
+    const distance = MathUtils.clamp(this.#distance() * this.#zoom, NEAREST, this.#controls.maxDistance)
+    this.#camera.position.copy(this.#controls.target).addScaledVector(this.#facing, distance)
+  }
+
+  /** ผู้ใช้หมุนหรือซูม หมุนแล้วปรับระยะให้ยังเห็นเท่าเดิม ส่วนซูมแล้วจำสัดส่วนไว้ */
+  readonly #handleMove = () => {
+    const away = this.#camera.position.clone().sub(this.#controls.target)
+    const distance = away.length()
+    away.normalize()
+    if (away.distanceToSquared(this.#facing) > SAME_DIRECTION) {
+      this.#facing.copy(away)
+      this.#stand()
+    } else this.#zoom = distance / this.#distance()
     this.#invalidate()
   }
 

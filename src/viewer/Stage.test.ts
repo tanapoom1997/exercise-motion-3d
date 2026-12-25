@@ -236,11 +236,13 @@ describe('กรอบภาพตลอดรอบของท่า', () => {
         stage.setView(view)
         expect(edge(), `${size} ${view}`).toBeLessThan(1)
       }
-      // เปิดมาแล้วลากหมุนไปรอบตัว โดยไม่ซูม
-      stage.setView(exercise.view)
-      for (let turned = 0; turned < 36; turned += 3) {
-        for (let i = 0; i < 3; i++) canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
-        expect(edge(), `${size} หมุนไป ${(turned + 3) * 10}°`).toBeLessThan(1)
+      // เลือกมุมแล้วลากหมุนไปรอบตัว โดยไม่ซูม
+      for (const view of new Set([exercise.view, 'front', 'back'] as const)) {
+        stage.setView(view)
+        for (let turned = 0; turned < 36; turned += 3) {
+          for (let i = 0; i < 3; i++) canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+          expect(edge(), `${size} ${view} หมุนไป ${(turned + 3) * 10}°`).toBeLessThan(1)
+        }
       }
     }
   })
@@ -299,6 +301,42 @@ it('เลือกมุมแล้วกล้องย้ายไปด้�
   expect(camera.position.z).toBeLessThan(-1)
   stage.setView('side')
   expect(camera.position.x).toBeGreaterThan(1)
+})
+
+describe('หมุนแพลงก์จากด้านหน้า ซึ่งตัวสั้นกว่าด้านข้างมาก', () => {
+  const press = (key: string) => canvas.dispatchEvent(new KeyboardEvent('keydown', { key }))
+  const at = () => lastRender()[1].position.clone()
+  beforeEach(() => {
+    stage.setExercise(getExercise('plank')!)
+    stage.setView('front')
+  })
+
+  it('ลากช้า ๆ กล้องค่อย ๆ ถอยโดยไม่กระโดด และลากกลับแล้วอยู่ที่เดิม', () => {
+    Object.assign(canvas, { setPointerCapture() {}, releasePointerCapture() {} })
+    const drag = (type: string, clientX: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX, clientY: 200, bubbles: true }))
+    const start = at()
+    // ภาพสูง 480 จุด ลาก 2 จุดหมุน 1.5° รวม 90°
+    const xs = Array.from({ length: 61 }, (_, i) => 200 + i * 2)
+    drag('pointerdown', 200)
+    const away = xs.map((x) => { drag('pointermove', x); return Math.hypot(at().x, at().z) })
+    expect(away.at(-1)! / away[0]).toBeGreaterThan(1.5)
+    for (let i = 1; i < away.length; i++) expect(away[i] / away[i - 1], `จุดที่ ${i}`).toBeLessThan(1.06)
+    for (const x of xs.toReversed()) drag('pointermove', x)
+    expect(at().distanceTo(start)).toBeLessThan(0.01)
+    drag('pointerup', 200)
+  })
+
+  it('ซูมไว้แค่ไหนก็คงสัดส่วนเดิมเมื่อหมุน', () => {
+    const turned = () => { for (let i = 0; i < 9; i++) press('ArrowRight'); return at() }
+    const whole = turned()
+    stage.setView('front')
+    press('+')
+    press('+')
+    const close = turned()
+    // จุดหมุนอยู่ที่ระดับลำตัว เทียบเฉพาะระยะแนวราบ
+    expect(Math.hypot(close.x, close.z) / Math.hypot(whole.x, whole.z)).toBeCloseTo(0.81, 1)
+  })
 })
 
 it('ใช้คีย์บอร์ดหมุนและซูมได้ โดยกล้องไม่ลงใต้พื้นและไม่ซูมชิดเกิน', () => {
