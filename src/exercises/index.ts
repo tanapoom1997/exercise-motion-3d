@@ -1,8 +1,10 @@
+import { barbellRow } from './barbell-row'
 import { bicepsCurl } from './biceps-curl'
 import { boxingStance } from './boxing-stance'
 import { burpee } from './burpee'
 import { cross } from './cross'
 import { deadlift } from './deadlift'
+import { dumbbellRow } from './dumbbell-row'
 import { gluteBridge } from './glute-bridge'
 import { jab } from './jab'
 import { jumpingJack } from './jumping-jack'
@@ -27,7 +29,7 @@ import type { Exercise } from './types'
 export const exercises: Exercise[] = [
   squat, lunge, pushUp, plank, sitUp, gluteBridge,
   jumpingJack, mountainClimber, burpee,
-  deadlift, bicepsCurl, shoulderPress,
+  deadlift, bicepsCurl, shoulderPress, dumbbellRow, barbellRow,
   boxingStance, jab, cross, leadHook, rearHook, leadUppercut, rearUppercut,
   shadowJabFootwork, shadowOneTwo, shadowOneTwoThree, shadowOneTwoSlipTwo,
 ]
