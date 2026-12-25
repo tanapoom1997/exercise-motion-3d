@@ -155,7 +155,7 @@ describe('เพิ่มเข้ากับของเดิม', () => {
     const older = { ...LEGS, name: 'เก่า', updatedAt: '2026-12-24T10:00:00.000Z' }
     const has = (...workoutSets: WorkoutSet[]) => ({ ...EMPTY, workoutSets })
     expect(mergeLibrary(has(older, ARMS), has(LEGS))).toMatchObject({
-      state: has(LEGS, ARMS), added: [], updated: [LEGS], kept: [],
+      state: has(LEGS, ARMS), added: [], updated: [older], kept: [],
     })
     expect(mergeLibrary(has(LEGS, ARMS), has(older))).toMatchObject({
       state: has(LEGS, ARMS), added: [], updated: [], kept: [LEGS],

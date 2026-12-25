@@ -100,6 +100,12 @@ describe('บันทึกเป็นไฟล์', () => {
     expect(screen.getByRole('link', { name: /^วันขา/ })).toBeInTheDocument()
   })
 
+  it('ที่บอกผลไม่ถูกซ่อนขณะว่าง ไม่อย่างนั้นโปรแกรมอ่านจอจะไม่อ่านข้อความแรก', async () => {
+    await openWith(MINE)
+    expect(result().className).not.toMatch(/hidden/)
+    expect(within(await askReplace()).getByRole('status').className).not.toMatch(/hidden/)
+  })
+
   it('บอกว่าไฟล์มีอะไรบ้าง', async () => {
     await openWith()
     for (const what of ['ท่าโปรด', 'ชุดฝึก', 'โน้ต', 'ระดับ']) expect(section()).toHaveTextContent(what)
@@ -218,7 +224,7 @@ describe('เพิ่มเข้ากับของเดิม', () => {
     const merge = button('เพิ่มเข้ากับของเดิม')
     expect(merge).toHaveAccessibleDescription(expect.stringContaining('เพิ่มชุดฝึก 1 ชุด'))
     expect(merge).toHaveAccessibleDescription(expect.stringContaining('ท่าโปรด 2 ท่า'))
-    expect(merge).toHaveAccessibleDescription(expect.stringContaining('ปรับ 1 ชุด'))
+    expect(merge).toHaveAccessibleDescription(expect.stringMatching(/ปรับ 1 ชุด.*ขาเก่า/))
     await user.click(merge)
     await closed()
     expect(saved()).toEqual({ ...EMPTY, favorites: ['plank', 'squat', 'jab', 'from-the-future'], workoutSets: [LEGS, CHEST, ARMS] })

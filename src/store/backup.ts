@@ -80,7 +80,7 @@ export function readBackup(text: string): Backup | { error: BackupError } {
 
 /**
  * เพิ่มของใน `incoming` เข้ากับของเดิม ชุดเดียวกันที่เนื้อหาต่างกันใช้ตัวที่แก้ทีหลัง
- * `kept` คือชุดที่ต่างกันแต่ของเดิมไม่เก่ากว่า ไม่มีอะไรเปลี่ยนก็ได้ `state` ก้อนเดิมกลับไป
+ * `updated` กับ `kept` คือชุดในเครื่องที่จะถูกปรับ กับที่ต่างจากไฟล์แต่ไม่เก่ากว่า ไม่มีอะไรเปลี่ยนก็ได้ `state` ก้อนเดิมกลับไป
  */
 export function mergeLibrary(current: LibraryState, incoming: LibraryState) {
   const favorites = new Set(current.favorites)
@@ -91,10 +91,10 @@ export function mergeLibrary(current: LibraryState, incoming: LibraryState) {
     const mine = here.get(set.id)
     return mine && !sameContent(mine, set) ? [{ mine, set }] : []
   })
-  const updated = differing.filter(({ mine, set }) => timeOf(set) > timeOf(mine)).map(({ set }) => set)
+  const newer = differing.filter(({ mine, set }) => timeOf(set) > timeOf(mine))
   const kept = differing.filter(({ mine, set }) => timeOf(set) <= timeOf(mine)).map(({ mine }) => mine)
-  const replacing = byId(updated)
-  const changed = newFavorites.length + added.length + updated.length > 0
+  const replacing = byId(newer.map(({ set }) => set))
+  const changed = newFavorites.length + added.length + newer.length > 0
   return {
     state: changed
       ? {
@@ -103,7 +103,7 @@ export function mergeLibrary(current: LibraryState, incoming: LibraryState) {
         workoutSets: [...current.workoutSets.map((set) => replacing.get(set.id) ?? set), ...added],
       }
       : current,
-    favorites: visible(newFavorites), added, updated, kept,
+    favorites: visible(newFavorites), added, updated: newer.map(({ mine }) => mine), kept,
   }
 }
 

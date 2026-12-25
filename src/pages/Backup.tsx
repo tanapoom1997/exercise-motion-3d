@@ -98,9 +98,10 @@ export function Backup() {
           onChange={({ currentTarget }) => void choose(currentTarget)}
         />
       </div>
-      <div role="status" className="mt-3 max-w-xl text-sm wrap-anywhere empty:hidden">
+      {/* อยู่ในหน้าตั้งแต่ก่อนมีข้อความ โปรแกรมอ่านจอจึงอ่านเมื่อมีผล */}
+      <div role="status" className="max-w-xl text-sm wrap-anywhere">
         {notice && 'text' in notice && (
-          <p key={notice.at} ref={reveal} className={clearance}>
+          <p key={notice.at} ref={reveal} className={cn('mt-3', clearance)}>
             {notice.text}
             {notice.imported && saveFailed && ' แต่บันทึกในเครื่องนี้ไม่ได้ ข้อมูลที่เห็นจะหายเมื่อปิดเว็บ'}
           </p>
@@ -239,7 +240,7 @@ function ConfirmReplace({ current, data, onConfirm }: { current: LibraryState; d
           <Button variant="secondary" className="h-11 px-3 text-base" onClick={() => setSaved(download())}>
             <Download aria-hidden /> สำรองของเดิมก่อน
           </Button>
-          <p role="status" className="mt-2 text-sm wrap-anywhere text-muted-foreground empty:hidden">{saved}</p>
+          <div role="status" className="text-sm wrap-anywhere text-muted-foreground">{saved && <p className="mt-2">{saved}</p>}</div>
         </div>
       )}
       <AlertDialogFooter>
