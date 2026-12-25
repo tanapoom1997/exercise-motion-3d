@@ -352,17 +352,17 @@ describe('หน้าท่า', () => {
     ])
   })
 
-  it('กด Tab แล้วไปทางกลับ ท่าโปรด ตัวละคร และปุ่มควบคุมตามลำดับบนหน้า', async () => {
+  it('กด Tab แล้วไปทางกลับ ชุดฝึก ท่าโปรด ตัวละคร และปุ่มควบคุมตามลำดับบนหน้า', async () => {
     open('/e/jab')
     await loaded()
     const stops: string[] = []
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       await user.tab()
       const at = document.activeElement!
       stops.push(at.closest('[role=radiogroup], [role=group]')?.getAttribute('aria-label') ?? at.getAttribute('aria-label') ?? at.textContent!.trim())
     }
     expect(stops).toEqual([
-      'กลับไปคลังท่า', 'ท่าโปรด แย็บ', 'มุมกล้อง', expect.stringMatching(/^ตัวละคร 3D ทำท่าแย็บ/), 'เวลาในรอบของท่า',
+      'กลับไปคลังท่า', 'เพิ่มเข้าชุดฝึก', 'ท่าโปรด แย็บ', 'มุมกล้อง', expect.stringMatching(/^ตัวละคร 3D ทำท่าแย็บ/), 'เวลาในรอบของท่า',
       'จังหวะก่อนหน้า', 'หยุด', 'จังหวะถัดไป', 'ความเร็ว', 'การ์ด',
     ])
   })

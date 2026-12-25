@@ -5,6 +5,8 @@ import { ExercisePage } from './pages/ExercisePage'
 import { Library } from './pages/Library'
 import { NotFound } from './pages/NotFound'
 import { PageError } from './pages/PageError'
+import { SetPage } from './pages/SetPage'
+import { Sets } from './pages/Sets'
 
 const routes: RouteObject[] = [
   {
@@ -15,6 +17,8 @@ const routes: RouteObject[] = [
       children: [
         { index: true, Component: Library },
         { path: 'e/:id', Component: ExercisePage },
+        { path: 'sets', Component: Sets },
+        { path: 'sets/:id', Component: SetPage },
         { path: '*', Component: NotFound },
       ],
     }],

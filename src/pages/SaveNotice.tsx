@@ -23,9 +23,9 @@ function Notice() {
       : 'sticky bottom-3 mx-auto w-full max-w-xl')}
     >
       <Alert className="py-3 pl-4 shadow-lg">
-        <AlertTitle className="text-base">บันทึกตัวเลือกในเครื่องนี้ไม่ได้</AlertTitle>
+        <AlertTitle className="text-base">บันทึกในเครื่องนี้ไม่ได้</AlertTitle>
         <AlertDescription>
-          ใช้ต่อได้ แต่ปิดเว็บแล้วต้องเลือกใหม่ ลองเพิ่มพื้นที่ว่างในเครื่อง หรืออนุญาตให้เว็บนี้เก็บข้อมูล
+          ใช้ต่อได้ แต่สิ่งที่เพิ่งแก้จะหายเมื่อปิดเว็บ ลองเพิ่มพื้นที่ว่างในเครื่อง หรืออนุญาตให้เว็บนี้เก็บข้อมูล
         </AlertDescription>
         <AlertAction className="top-1 right-1">
           <Button variant="ghost" className="size-11" aria-label="ปิดข้อความ" onClick={() => setClosed(true)}>

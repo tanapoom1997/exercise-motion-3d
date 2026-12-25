@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Heart, Search } from 'lucide-react'
+import { Heart, ListChecks, Search } from 'lucide-react'
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,7 +14,7 @@ import type { Exercise } from '../exercises/types'
 import { MUSCLES } from '../figure/parts'
 import { useLibrary } from '../store/library'
 import { useThumbnails } from '../viewer/useThumbnails'
-import type { FromLibrary } from './BackToLibrary'
+import type { From } from './BackLink'
 import { ExerciseCard } from './ExerciseCard'
 import { readFilters, writeFilters } from './filters'
 import { SITE, useTitle } from './title'
@@ -50,12 +50,17 @@ export function Library() {
   // ตัวกรองรองลงมาแทนที่ประวัติเดิม กดย้อนกลับจึงไม่ต้องไล่ทีละตัวอักษรที่พิมพ์
   const change = (patch: Partial<Filters>) =>
     setParams(writeFilters({ ...filters, ...patch }), { replace: true, preventScrollReset: true })
-  const from: FromLibrary = { library: search }
+  const from: From = { library: search }
 
   return (
     <main className="flex flex-1 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-x-8 pb-2">
-        <h1 className="text-muted-foreground sm:leading-11">{SITE}</h1>
+        <div className="flex w-full items-center justify-between sm:w-auto sm:gap-6">
+          <h1 className="text-muted-foreground">{SITE}</h1>
+          <Button asChild variant="outline" className="h-11 px-3 text-base">
+            <Link to="/sets" state={from}><ListChecks aria-hidden className="size-5" /> ชุดฝึก</Link>
+          </Button>
+        </div>
         <TraineeBar />
       </div>
       <CategoryBar pool={waiting ? null : pool} filters={filters} />

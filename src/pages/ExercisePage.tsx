@@ -11,7 +11,8 @@ import { hasStance } from '../exercises/stance'
 import type { Exercise } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
 import { useLibrary } from '../store/library'
-import { BackToLibrary } from './BackToLibrary'
+import { AddToSet } from './AddToSet'
+import { BackFromExercise } from './BackLink'
 import { FavoriteButton } from './FavoriteButton'
 import { MuscleName } from './MuscleName'
 import { NotFound } from './NotFound'
@@ -45,8 +46,12 @@ function Details({ exercise }: { exercise: Exercise }) {
   return (
     <main className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_27rem] xl:gap-x-14">
       <div className="flex justify-between bg-background lg:sticky lg:top-0 lg:z-20 lg:col-span-2 lg:py-1.5">
-        <BackToLibrary />
-        <FavoriteButton exercise={exercise} className="-mr-2.5 gap-2">ท่าโปรด</FavoriteButton>
+        <BackFromExercise />
+        <div className="flex gap-1 sm:gap-3">
+          <AddToSet key={exercise.id} exercise={exercise} />
+          {/* จอแคบไม่พอสำหรับข้อความทั้งสองปุ่ม หัวใจอ่านออกได้เองและมีชื่อให้โปรแกรมอ่านหน้าจออยู่แล้ว */}
+          <FavoriteButton exercise={exercise} className="-mr-2.5 gap-2"><span className="max-sm:hidden">ท่าโปรด</span></FavoriteButton>
+        </div>
       </div>
       <Summary exercise={exercise} />
       {/*
