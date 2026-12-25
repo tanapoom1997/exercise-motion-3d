@@ -240,7 +240,7 @@ describe('จำไว้ในเครื่อง', () => {
 })
 
 describe('บันทึกไม่ได้', () => {
-  const FAILED = /บันทึกตัวเลือกในเครื่องนี้ไม่ได้/
+  const FAILED = /บันทึกในเครื่องนี้ไม่ได้/
 
   it('ปิด localStorage แล้วเว็บยังเปิดและเลือกได้ พร้อมบอกว่าจำไว้ไม่ได้', async () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new DOMException('denied', 'SecurityError') })

@@ -291,7 +291,7 @@ it('บันทึกไม่ได้ก็ยังเพิ่มและ�
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
   await user.click(heart('สควอต'))
   expect(isFavorite('สควอต')).toBe('true')
-  expect(screen.getByRole('alert')).toHaveTextContent('บันทึกตัวเลือกในเครื่องนี้ไม่ได้')
+  expect(screen.getByRole('alert')).toHaveTextContent('บันทึกในเครื่องนี้ไม่ได้')
   await user.click(onlyFavorites())
   expect(cards()).toEqual(['สควอต'])
 })

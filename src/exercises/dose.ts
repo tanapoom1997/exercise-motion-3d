@@ -1,6 +1,7 @@
 import type { Dose, Exercise } from './types'
 
-const UNITS: Record<Exercise['unit'], [round: string, count: string]> = {
+/** ชื่อของรอบกับสิ่งที่นับในแต่ละรอบ */
+export const UNITS: Record<Exercise['unit'], [round: string, count: string]> = {
   reps: ['เซ็ต', 'ครั้ง'], repsPerSide: ['เซ็ต', 'ครั้งต่อข้าง'], seconds: ['เซ็ต', 'วินาที'], rounds: ['ยก', 'วินาที'],
 }
 

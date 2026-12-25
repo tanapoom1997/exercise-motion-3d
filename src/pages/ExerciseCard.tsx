@@ -6,7 +6,7 @@ import { DIFFICULTY_NAMES, EQUIPMENT_NAMES } from '../exercises/labels'
 import type { Exercise, Phase } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
 import { useLibrary } from '../store/library'
-import type { FromLibrary } from './BackToLibrary'
+import type { From } from './BackLink'
 import { FavoriteButton } from './FavoriteButton'
 import { MuscleName } from './MuscleName'
 
@@ -16,7 +16,7 @@ import { MuscleName } from './MuscleName'
  * `removed` คือเพิ่งถูกเอาออกจากท่าโปรดระหว่างกรองท่าโปรด
  */
 export function ExerciseCard({ exercise, image, failed, muscle, removed, from }: {
-  exercise: Exercise; image?: string; failed: boolean; muscle: Muscle | null; removed: boolean; from: FromLibrary
+  exercise: Exercise; image?: string; failed: boolean; muscle: Muscle | null; removed: boolean; from: From
 }) {
   const { id, nameTh, nameEn, primary, secondary, difficulty, equipment, phases, unit, recommended } = exercise
   const { background, level } = useLibrary((s) => s.profile)
