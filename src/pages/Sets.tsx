@@ -8,6 +8,7 @@ import type { WorkoutSet } from '../store/library'
 import { useThumbnails } from '../viewer/useThumbnails'
 import { BackToLibrary } from './BackLink'
 import type { From } from './BackLink'
+import { Backup } from './Backup'
 import { NewSetForm } from './NewSetForm'
 import { useTitle } from './title'
 
@@ -47,6 +48,7 @@ export function Sets() {
           </li>
         ))}
       </ul>
+      {ready && <Backup />}
     </main>
   )
 }

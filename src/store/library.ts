@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
-import { BACKGROUND_NAMES, LEVEL_NAMES, STANCE_NAMES } from '../exercises/labels'
 import type { Background, Level, Stance } from '../exercises/types'
-import { changeItem, editSet, inRange, newItem, newSet, setName, swapped } from './sets'
+import { mergeLibrary, replaceLibrary } from './backup'
+import { clean, DEFAULT_PROFILE, fields } from './clean'
+import { changeItem, editSet, newItem, newSet, setName, swapped } from './sets'
 import { KEY, libraryStorage, onOtherTabChange } from './storage'
 
 /** `key` แยกท่าเดียวกันที่อยู่ในชุดเดียวกันมากกว่าหนึ่งครั้ง */
@@ -34,10 +35,11 @@ type Library = LibraryState & {
   removeItem: (setId: string, key: string) => void
   /** ใส่ท่าที่เพิ่งเอาออกกลับที่ตำแหน่ง `index` */
   restoreItem: (setId: string, item: SetItem, index: number) => void
+  /** เพิ่มข้อมูลจากไฟล์สำรองเข้ากับของเดิม หรือใช้แทนทั้งหมด `data` ต้องผ่าน `readBackup` มาแล้ว */
+  importData: (data: LibraryState, mode: 'merge' | 'replace') => void
 }
 
 const VERSION = 1
-const DEFAULT_PROFILE: Profile = { background: 'none', level: 'beginner', stance: 'orthodox' }
 
 export function createLibrary(storage: PersistStorage<LibraryState>) {
   const useStore = create<Library>()(persist(
@@ -85,6 +87,13 @@ export function createLibrary(storage: PersistStorage<LibraryState>) {
         removeItem: (id, key) => editItems(id, (items) => items.filter((i) => i.key !== key)),
         restoreItem: (id, item, index) => editItems(id, (items) =>
           (items.some((i) => i.key === item.key) ? items : items.toSpliced(index, 0, item))),
+        importData: (data, mode) => {
+          const current = get()
+          const next = mode === 'merge' ? mergeLibrary(current, data).state : replaceLibrary(current, data)
+          if (!current.ready || next === current) return
+          const { profile, favorites, workoutSets } = next
+          set({ profile, favorites, workoutSets })
+        },
       }
     },
     {
@@ -154,42 +163,6 @@ function settle<T, R>(run: () => T | PromiseLike<T>, done: (value: T) => R, fail
 }
 
 const isPromise = <T>(value: T | PromiseLike<T>): value is PromiseLike<T> => typeof fields(value).then === 'function'
-
-/** เก็บทุกส่วนที่อ่านได้ ส่วนที่เสียหรือขาดกลับเป็นค่าเริ่มต้นเฉพาะส่วนนั้น */
-function clean(saved: unknown): LibraryState {
-  const { profile, favorites, workoutSets } = fields(saved)
-  const { background, level, stance } = fields(profile)
-  return {
-    profile: {
-      background: known(BACKGROUND_NAMES, background) ? background : DEFAULT_PROFILE.background,
-      level: known(LEVEL_NAMES, level) ? level : DEFAULT_PROFILE.level,
-      stance: known(STANCE_NAMES, stance) ? stance : DEFAULT_PROFILE.stance,
-    },
-    favorites: list(favorites).filter((id) => typeof id === 'string'),
-    workoutSets: list(workoutSets).filter(isWorkoutSet).map((set) => ({
-      ...set,
-      items: set.items.filter(isSetItem).map((item) => ({
-        ...item, sets: inRange('sets', item.sets, 1), amount: inRange('amount', item.amount, 1),
-      })),
-    })),
-  }
-}
-
-const fields = (value: unknown) => (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
-const known = <K extends string>(names: Record<K, string>, value: unknown): value is K =>
-  typeof value === 'string' && Object.hasOwn(names, value)
-const allOf = (type: 'string' | 'number', values: unknown[]) => values.every((value) => typeof value === type)
-
-function isWorkoutSet(value: unknown): value is WorkoutSet {
-  const { id, name, updatedAt, items } = fields(value)
-  return allOf('string', [id, name, updatedAt]) && Array.isArray(items)
-}
-
-function isSetItem(value: unknown): value is SetItem {
-  const { key, exerciseId, note, sets, amount } = fields(value)
-  return allOf('string', [key, exerciseId, note]) && allOf('number', [sets, amount])
-}
 
 /** ข้อมูลของผู้ใช้ที่ทุกหน้าใช้ร่วมกัน */
 export const useLibrary = createLibrary(libraryStorage)
