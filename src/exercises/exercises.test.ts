@@ -26,13 +26,13 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('มีครบ 23 ท่า แบ่ง 5 หมวดเป็น 6/3/3/7/4 ตามลำดับในดีไซน์', () => {
-  expect(exercises).toHaveLength(23)
-  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([6, 3, 3, 7, 4])
+it('มีครบ 25 ท่า แบ่ง 5 หมวดเป็น 6/3/5/7/4 ตามลำดับในดีไซน์', () => {
+  expect(exercises).toHaveLength(25)
+  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([6, 3, 5, 7, 4])
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
   expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
   expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
-  expect(idsIn('freeWeight')).toEqual(['deadlift', 'biceps-curl', 'shoulder-press'])
+  expect(idsIn('freeWeight')).toEqual(['deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row'])
   expect(idsIn('boxing')).toEqual([
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
   ])
@@ -42,7 +42,7 @@ it('มีครบ 23 ท่า แบ่ง 5 หมวดเป็น 6/3/3/7
 it('ข้อมูลท่าตรงกับตารางในแผน', () => {
   const facts = [
     'lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee',
-    'deadlift', 'biceps-curl', 'shoulder-press',
+    'deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row',
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
     'shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2',
   ].map((id) => {
@@ -60,6 +60,8 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'เดดลิฟต์ | Deadlift | reps | hard | barbell | hamstrings,glutes,lowerBack | quads,traps,forearms',
     'ไบเซปเคิร์ล | Biceps curl | reps | easy | dumbbells | biceps | forearms',
     'โชลเดอร์เพรส | Shoulder press | reps | medium | dumbbells | shoulders | triceps,traps',
+    'ดัมเบลโรว์ | Dumbbell row | reps | easy | dumbbells | lats,traps | biceps,forearms',
+    'บาร์เบลโรว์ | Barbell row | reps | medium | barbell | lats,traps | biceps,lowerBack,hamstrings',
     'ท่ายืนและตั้งการ์ด | Boxing stance | seconds | easy | none | calves,shoulders | abs,quads',
     'แย็บ | Jab | reps | easy | none | shoulders,triceps | abs,calves',
     'หมัดตรง | Cross | reps | easy | none | shoulders,obliques | chest,triceps,glutes,calves',
@@ -88,6 +90,8 @@ const DOSES: Record<string, string> = {
   deadlift: '2×6 2×8 3×8 3×8 4×6 4×8',
   'biceps-curl': '2×8 2×10 3×10 3×10 3×12 4×12',
   'shoulder-press': '2×8 2×10 3×8 3×8 3×10 4×10',
+  'dumbbell-row': '2×8 2×10 3×10 3×10 3×12 4×12',
+  'barbell-row': '2×6 2×8 3×8 3×8 3×10 4×10',
   'boxing-stance': '2×20 2×30 3×30 3×30 3×45 3×60',
   jab: '2×10 2×15 3×15 3×15 3×20 4×25',
   cross: '2×8 2×12 3×12 3×12 3×20 4×20',

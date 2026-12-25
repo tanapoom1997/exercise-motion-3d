@@ -2,11 +2,11 @@
 import { MathUtils, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { Figure } from '../figure/Figure'
-import { SIDES } from '../rig/skeleton'
+import { SIDES, sideSign } from '../rig/skeleton'
 import { samplePose } from '../rig/solve'
 import type { Hand } from '../rig/types'
 import { COLORS, gapToProp, ownersOf, posedPoints, propPoints, propsIn, testBody } from '../test/body'
-import { getExercise } from './index'
+import { exercises, getExercise } from './index'
 
 const body = await testBody()
 const HAND = /^(hand|thumb|index|middle|ring|little)/
@@ -16,14 +16,21 @@ const BODY_SKIN = owners.flatMap((name, k) => (HAND.test(name) ? [] : [k]))
 const STEPS = 32
 const TIMES = Array.from({ length: STEPS }, (_, i) => i / STEPS)
 
-/** ทิศที่ฝ่ามือหันเมื่อแขนห้อยหรือชู: คว่ำมือตอนแขนห้อยหันไปข้างหลัง ส่วนตอนชูแขนหันไปข้างหน้า */
-const CASES: [string, Hand, number][] = [
-  ['deadlift', 'gripOver', -1],
-  ['biceps-curl', 'gripUnder', 1],
-  ['shoulder-press', 'gripOver', 1],
+/** ทิศที่ฝ่ามือซ้ายหันเมื่อแขนห้อยหรือชู มือขวากลับด้านตามแกน X: คว่ำมือตอนแขนห้อยหันไปข้างหลัง ส่วนตอนชูแขนหันไปข้างหน้า */
+const [FORWARD, BACKWARD, INWARD] = [new Vector3(0, 0, 1), new Vector3(0, 0, -1), new Vector3(-1, 0, 0)]
+const CASES: [string, Hand, Vector3][] = [
+  ['deadlift', 'gripOver', BACKWARD],
+  ['biceps-curl', 'gripUnder', FORWARD],
+  ['shoulder-press', 'gripOver', FORWARD],
+  ['dumbbell-row', 'fist', INWARD],
+  ['barbell-row', 'gripOver', BACKWARD],
 ]
 
-describe.each(CASES)('อุปกรณ์ในท่า %s', (id, hand, palmZ) => {
+it('ครอบทุกท่าในหมวดฟรีเวท', () => {
+  expect(CASES.map(([id]) => id)).toEqual(exercises.filter((e) => e.category === 'freeWeight').map((e) => e.id))
+})
+
+describe.each(CASES)('อุปกรณ์ในท่า %s', (id, hand, palm) => {
   const { keyframes, equipment, contacts } = getExercise(id)!
   const figure = new Figure(COLORS, body)
   figure.setProp(equipment)
@@ -57,8 +64,9 @@ describe.each(CASES)('อุปกรณ์ในท่า %s', (id, hand, palmZ
   it('จับด้วยแบบมือที่ถูกต้องตลอดรอบ และฝ่ามือหันถูกทาง', () => {
     for (const { pose } of keyframes) expect([pose.armL.hand, pose.armR.hand]).toEqual([hand, hand])
     const pose = samplePose(keyframes, 0)
-    for (const [side, inward] of [['L', -1], ['R', 1]] as const) {
-      expect(new Vector3(inward, 0, 0).applyQuaternion(pose.rotations[`hand${side}`]).z * palmZ).toBeGreaterThan(0.8)
+    for (const side of SIDES) {
+      const [facing, expected] = [INWARD, palm].map((v) => new Vector3(v.x * sideSign(side), v.y, v.z))
+      expect(facing.applyQuaternion(pose.rotations[`hand${side}`]).dot(expected)).toBeGreaterThan(0.8)
     }
   })
 
