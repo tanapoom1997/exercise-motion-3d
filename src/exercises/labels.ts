@@ -1,5 +1,5 @@
 import type { Muscle } from '../figure/parts'
-import type { Exercise } from './types'
+import type { Background, Exercise, Level, Stance } from './types'
 
 /** ชื่อกล้ามเนื้อที่คนฝึกใช้เรียก ไม่ใช่ศัพท์กายวิภาค */
 export const MUSCLE_NAMES: Record<Muscle, string> = {
@@ -15,3 +15,10 @@ export const EQUIPMENT_NAMES: Record<Exercise['equipment'], string> = {
 export const DIFFICULTY_NAMES: Record<Exercise['difficulty'], string> = {
   easy: 'ง่าย', medium: 'ปานกลาง', hard: 'ยาก',
 }
+
+export const BACKGROUND_NAMES: Record<Background, string> = { none: 'ไม่มีพื้นฐาน', trained: 'มีพื้นฐาน' }
+
+/** ระดับของผู้ฝึก ไม่ใช่ความยากของท่า */
+export const LEVEL_NAMES: Record<Level, string> = { beginner: 'เริ่มต้น', intermediate: 'ปานกลาง', advanced: 'สูง' }
+
+export const STANCE_NAMES: Record<Stance, string> = { orthodox: 'ถนัดขวา', southpaw: 'ถนัดซ้าย' }
