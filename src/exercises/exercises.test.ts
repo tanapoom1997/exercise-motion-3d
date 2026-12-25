@@ -26,9 +26,9 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('มีครบ 28 ท่า แบ่ง 5 หมวดเป็น 8/3/6/7/4 ตามลำดับในดีไซน์', () => {
-  expect(exercises).toHaveLength(28)
-  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([8, 3, 6, 7, 4])
+it('มีครบ 31 ท่า แบ่ง 5 หมวดเป็น 8/3/6/10/4 ตามลำดับในดีไซน์', () => {
+  expect(exercises).toHaveLength(31)
+  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([8, 3, 6, 10, 4])
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
   expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge', 'superman', 'calf-raise'])
   expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
@@ -37,6 +37,7 @@ it('มีครบ 28 ท่า แบ่ง 5 หมวดเป็น 8/3/6/7
   ])
   expect(idsIn('boxing')).toEqual([
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
+    'slip', 'bob-and-weave', 'high-guard',
   ])
   expect(idsIn('shadowBoxing')).toEqual(['shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2'])
 })
@@ -47,6 +48,7 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'jumping-jack', 'mountain-climber', 'burpee',
     'deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row', 'romanian-deadlift',
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
+    'slip', 'bob-and-weave', 'high-guard',
     'shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2',
   ].map((id) => {
     const e = getExercise(id)
@@ -75,6 +77,9 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'ฮุกหลัง | Rear hook | reps | medium | none | obliques,shoulders | chest,biceps,glutes',
     'อัปเปอร์คัตหน้า | Lead uppercut | reps | medium | none | shoulders,biceps | obliques,glutes,quads',
     'อัปเปอร์คัตหลัง | Rear uppercut | reps | medium | none | shoulders,biceps | obliques,glutes,quads',
+    'หลบซ้าย/ขวา | Slip | repsPerSide | medium | none | obliques,abs | quads,calves',
+    'มุดหลบ | Bob and weave | repsPerSide | medium | none | quads,glutes | obliques,abs',
+    'ปิดการ์ด | High guard | reps | easy | none | shoulders,abs | forearms,obliques',
     'ฟุตเวิร์กกับแย็บ | Jab footwork | rounds | medium | none | calves,shoulders | quads,triceps',
     'คอมโบ 1-2 | Jab–cross | rounds | easy | none | shoulders,obliques | chest,triceps,calves',
     'คอมโบ 1-2-3 | Jab–cross–hook | rounds | medium | none | obliques,shoulders | chest,triceps,glutes',
@@ -108,6 +113,9 @@ const DOSES: Record<string, string> = {
   'rear-hook': '2×6 2×10 3×10 3×10 3×15 4×20',
   'lead-uppercut': '2×6 2×10 3×10 3×10 3×15 4×20',
   'rear-uppercut': '2×6 2×10 3×10 3×10 3×15 4×20',
+  slip: '2×5 2×8 3×8 3×8 3×10 4×12',
+  'bob-and-weave': '2×3 2×5 3×5 3×6 3×8 4×10',
+  'high-guard': '2×8 2×12 3×12 3×12 3×15 4×20',
   'shadow-jab-footwork': '2×30 2×45 3×60 3×60 3×120 4×180',
   'shadow-1-2': '2×30 2×45 3×60 3×60 3×120 4×180',
   'shadow-1-2-3': '2×30 2×45 3×60 3×60 3×120 4×180',

@@ -167,3 +167,17 @@ export const leadHookPath = {
     legR: { ...guard.legR, pitch: 13, yaw: -52, knee: [-0.7, 0, 1] },
   }, 'R'),
 } satisfies Record<string, Pose>
+
+// ---------- การหลบ ----------
+
+/**
+ * หลบออกทางมือหลัง: ย่อเข่า ถ่ายน้ำหนักลงเท้าหลัง และบิดไหล่หลังไปข้างหลัง ศีรษะจึงออกจากแนวกลางไปกับลำตัว
+ * สะโพกอยู่ในมุมที่หมุนส่งหมัดตรงต่อได้ทันที
+ */
+export const rearSlip = covered({
+  ...guard,
+  pelvis: { pos: [-0.03, 0.785, -0.03], pitch: 7, yaw: -50 },
+  abdomen: 7, chest: 9, neck: -12,
+  twist: -8, lean: -8,
+  legR: { ...guard.legR, pitch: 16, yaw: -52 },
+})
