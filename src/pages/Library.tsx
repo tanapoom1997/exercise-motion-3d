@@ -15,6 +15,7 @@ import type { FromLibrary } from './BackToLibrary'
 import { ExerciseCard } from './ExerciseCard'
 import { readFilters, writeFilters } from './filters'
 import { SITE, useTitle } from './title'
+import { TraineeBar } from './TraineeBar'
 
 const TRAINED = MUSCLES.filter((m) => exercises.some((e) => e.primary.includes(m) || e.secondary.includes(m)))
 
@@ -34,7 +35,10 @@ export function Library() {
 
   return (
     <main className="flex flex-1 flex-col">
-      <h1 className="text-muted-foreground">{SITE}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-x-8 pb-2">
+        <h1 className="text-muted-foreground sm:leading-11">{SITE}</h1>
+        <TraineeBar />
+      </div>
       <CategoryBar filters={filters} />
       <FilterBar filters={filters} found={shown.length} onChange={change} />
       {shown.length === 0 && <ElsewhereLink filters={filters} />}

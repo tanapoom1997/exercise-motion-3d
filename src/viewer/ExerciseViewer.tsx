@@ -3,6 +3,7 @@ import { LoaderCircle, Pause, Play, RotateCcw, StepBack, StepForward, Wind } fro
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { STANCE_NAMES } from '../exercises/labels'
 import { hasStance, inStance } from '../exercises/stance'
 import type { CameraView, Exercise, Phase, Stance } from '../exercises/types'
 import { loadBody } from '../figure/anatomy'
@@ -11,7 +12,6 @@ import { Stage } from './Stage'
 
 const SPEEDS = [0.25, 0.5, 1, 1.5]
 const VIEWS: [CameraView, string][] = [['front', 'หน้า'], ['side', 'ข้าง'], ['back', 'หลัง']]
-const STANCES: [Stance, string][] = [['orthodox', 'ถนัดขวา'], ['southpaw', 'ถนัดซ้าย']]
 const BREATH: Record<Phase['breath'], string> = {
   in: 'หายใจเข้า', out: 'หายใจออก', hold: 'กลั้นหายใจ', free: 'หายใจตามปกติ',
 }
@@ -212,7 +212,7 @@ export function ExerciseViewer({ exercise, stance, onStanceChange }: {
                 value={stance}
                 onValueChange={(value) => value && onStanceChange(value as Stance)}
               >
-                {STANCES.map(([value, label]) => (
+                {Object.entries(STANCE_NAMES).map(([value, label]) => (
                   <ToggleGroupItem key={value} value={value} className={`${choice} flex-1`}>{label}</ToggleGroupItem>
                 ))}
               </ToggleGroup>

@@ -7,6 +7,7 @@ import { CATEGORIES } from '../exercises/categories'
 import { DIFFICULTY_NAMES, EQUIPMENT_NAMES, MUSCLE_NAMES } from '../exercises/labels'
 import type { Exercise } from '../exercises/types'
 import * as app from '../router'
+import { useLibrary } from '../store/library'
 
 // jsdom ไม่มี WebGL
 const broken = vi.hoisted(() => ({ graphics: false, model: false }))
@@ -52,7 +53,9 @@ const cards = () => groups().flatMap((g) => g.items)
 const card = (name: string) => screen.getByRole('heading', { level: 3, name }).closest('a')!
 const pick = (label: string, option: string) => user.selectOptions(screen.getByRole('combobox', { name: label }), option)
 
-beforeEach(() => {
+beforeEach(async () => {
+  localStorage.clear()
+  await useLibrary.persist.rehydrate()
   Object.assign(broken, { graphics: false, model: false })
   thumbnails.render.mockReset().mockImplementation(async (e) => `data:image/webp,${e.id}`)
 })
@@ -344,7 +347,7 @@ describe('หน้าท่า', () => {
     open('/e/deadlift')
     await loaded()
     expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([
-      'H1 เดดลิฟต์ Deadlift', 'H2 ขั้นตอน', 'H2 จังหวะหายใจ', 'H2 ข้อผิดพลาดที่พบบ่อย',
+      'H1 เดดลิฟต์ Deadlift', 'H2 ควรทำกี่ครั้ง', 'H2 ขั้นตอน', 'H2 จังหวะหายใจ', 'H2 ข้อผิดพลาดที่พบบ่อย',
     ])
   })
 
