@@ -53,6 +53,14 @@ describe('filterExercises', () => {
     expect(names({ query: 'romanian' })).toEqual(['โรมาเนียนเดดลิฟต์'])
   })
 
+  it.each([
+    ['slip', ['หลบซ้าย/ขวา', 'คอมโบ 1-2-หลบ-2']], ['หลบ', ['หลบซ้าย/ขวา', 'มุดหลบ', 'คอมโบ 1-2-หลบ-2']],
+    ['หลบซ้าย', ['หลบซ้าย/ขวา']], ['weave', ['มุดหลบ']], ['มุดหลบ', ['มุดหลบ']],
+    ['high guard', ['ปิดการ์ด']], ['ปิดการ์ด', ['ปิดการ์ด']],
+  ])('ค้นหา "%s" เจอท่าป้องกัน', (query, found) => {
+    expect(names({ query })).toEqual(found)
+  })
+
   it('ช่องค้นหาที่มีแต่ช่องว่างไม่กรองอะไร ส่วนคำที่ไม่มีได้รายการว่าง', () => {
     expect(find({ query: '   ' })).toEqual(exercises)
     expect(find({ query: 'โยคะ' })).toEqual([])
@@ -88,9 +96,9 @@ describe('filterExercises', () => {
 })
 
 describe('groupByCategory', () => {
-  it('แบ่งครบ 5 กลุ่มตามลำดับหมวด จำนวน 8/3/6/7/4', () => {
+  it('แบ่งครบ 5 กลุ่มตามลำดับหมวด จำนวน 8/3/6/10/4', () => {
     expect(groupByCategory(exercises).map((g) => [g.category, g.items.length])).toEqual([
-      ['bodyweight', 8], ['cardio', 3], ['freeWeight', 6], ['boxing', 7], ['shadowBoxing', 4],
+      ['bodyweight', 8], ['cardio', 3], ['freeWeight', 6], ['boxing', 10], ['shadowBoxing', 4],
     ])
   })
 

@@ -1,5 +1,6 @@
 import { barbellRow } from './barbell-row'
 import { bicepsCurl } from './biceps-curl'
+import { bobAndWeave } from './bob-and-weave'
 import { boxingStance } from './boxing-stance'
 import { burpee } from './burpee'
 import { calfRaise } from './calf-raise'
@@ -7,6 +8,7 @@ import { cross } from './cross'
 import { deadlift } from './deadlift'
 import { dumbbellRow } from './dumbbell-row'
 import { gluteBridge } from './glute-bridge'
+import { highGuard } from './high-guard'
 import { jab } from './jab'
 import { jumpingJack } from './jumping-jack'
 import { leadHook } from './lead-hook'
@@ -24,6 +26,7 @@ import { shadowOneTwoSlipTwo } from './shadow-1-2-slip-2'
 import { shadowOneTwoThree } from './shadow-1-2-3'
 import { shoulderPress } from './shoulder-press'
 import { sitUp } from './sit-up'
+import { slip } from './slip'
 import { squat } from './squat'
 import { superman } from './superman'
 import type { Exercise } from './types'
@@ -34,6 +37,7 @@ export const exercises: Exercise[] = [
   jumpingJack, mountainClimber, burpee,
   deadlift, bicepsCurl, shoulderPress, dumbbellRow, barbellRow, romanianDeadlift,
   boxingStance, jab, cross, leadHook, rearHook, leadUppercut, rearUppercut,
+  slip, bobAndWeave, highGuard,
   shadowJabFootwork, shadowOneTwo, shadowOneTwoThree, shadowOneTwoSlipTwo,
 ]
 

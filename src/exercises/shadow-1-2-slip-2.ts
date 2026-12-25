@@ -1,23 +1,11 @@
 import type { Pose } from '../rig/types'
-import { covered, covering, crossPath, footing, guard, punch } from './boxing'
+import { covering, crossPath, footing, guard, punch, rearSlip } from './boxing'
 import { CROSS, JAB, ONE_TWO, paced } from './combo'
 import type { Exercise } from './types'
 
 const DURATION = 3.8
 const SLIP = { from: 1.42, deep: 1.82, end: 1.92 }
 const SECOND = { from: 1.97, hit: 2.24, end: 2.33 }
-
-/**
- * หลบออกทางมือหลัง: ย่อเข่า ถ่ายน้ำหนักลงเท้าหลัง และบิดไหล่หลังไปข้างหลัง ศีรษะจึงออกจากแนวกลางไปกับลำตัว
- * สะโพกอยู่ในมุมที่หมุนส่งหมัดตรงต่อได้ทันที
- */
-const slip = covered({
-  ...guard,
-  pelvis: { pos: [-0.03, 0.785, -0.03], pitch: 7, yaw: -50 },
-  abdomen: 7, chest: 9, neck: -12,
-  twist: -8, lean: -8,
-  legR: { ...guard.legR, pitch: 16, yaw: -52 },
-})
 
 /** กลางทางระหว่างหมัดตรงกับท่าหลบ ตัวยังย่ออยู่ ใช้ทั้งตอนย่อลงและตอนหมุนขึ้น */
 const low: Pose = covering({
@@ -47,8 +35,8 @@ export const shadowOneTwoSlipTwo: Exercise = {
     ...ONE_TWO,
     [1.48, crossPath.reaching],
     [1.62, low],
-    [SLIP.deep, slip],
-    [SLIP.end, slip],
+    [SLIP.deep, rearSlip],
+    [SLIP.end, rearSlip],
     [2.06, low],
     [2.16, crossPath.reaching],
     [SECOND.hit, punch(2)],
