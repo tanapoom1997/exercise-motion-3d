@@ -20,10 +20,11 @@ export function NumberField({ field, value, unit, of, step = 1, onSave }: {
   const draft = useDraft(
     String(value), (text, start) => String(inRange(field, parse(text), Number(start))), (text) => onSave(Number(text)),
   )
+  const current = Number(draft.current)
   // ลงที่ตัวเลขกลมก่อน เช่น 32 วินาทีเป็น 35 หรือ 30
   const nudge = (by: -1 | 1) => {
-    const next = by > 0 ? Math.floor(value / step) * step + step : Math.ceil(value / step) * step - step
-    draft.settle(String(inRange(field, next, value)))
+    const next = by > 0 ? Math.floor(current / step) * step + step : Math.ceil(current / step) * step - step
+    draft.settle(String(inRange(field, next, current)))
   }
   const change = (by: -1 | 1, atEnd: boolean) => {
     const Icon = by > 0 ? Plus : Minus
@@ -42,10 +43,10 @@ export function NumberField({ field, value, unit, of, step = 1, onSave }: {
     <div>
       <p aria-hidden className="mb-1 text-sm text-muted-foreground">{unit}</p>
       <div className="flex overflow-hidden rounded-lg border border-input bg-input/30 has-[input:focus]:border-ring has-[input:focus]:ring-3 has-[input:focus]:ring-ring/50">
-        {change(-1, value <= 1)}
+        {change(-1, current <= 1)}
         <Input
           ref={input} role="spinbutton" inputMode="numeric" autoComplete="off" enterKeyHint="done"
-          aria-label={`${unit} ${of}`} aria-valuenow={value} aria-valuemin={1} aria-valuemax={LIMITS[field]}
+          aria-label={`${unit} ${of}`} aria-valuenow={current} aria-valuemin={1} aria-valuemax={LIMITS[field]}
           className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-center text-xl font-semibold tabular-nums focus-visible:ring-0 md:text-xl"
           value={draft.text}
           // แตะแล้วพิมพ์ทับได้เลย
@@ -60,7 +61,7 @@ export function NumberField({ field, value, unit, of, step = 1, onSave }: {
             } else if (event.key === 'Enter') draft.finish()
           }}
         />
-        {change(1, value >= LIMITS[field])}
+        {change(1, current >= LIMITS[field])}
       </div>
       <OtherTabNotice what={unit} draft={draft} field={input} />
     </div>

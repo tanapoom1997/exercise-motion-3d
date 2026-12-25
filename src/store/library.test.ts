@@ -436,6 +436,14 @@ describe('แท็บอื่น', () => {
     expect(data(site.getState())).toEqual(FULL)
   })
 
+  it('กลับมาที่หน้าที่ถูกพักไว้ขณะบันทึกไม่ได้ งานที่อยู่ในหน้านี้ที่เดียวไม่หาย', () => {
+    const site = openSite()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    site.getState().createSet('วันขา')
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    expect(site.getState()).toMatchObject({ workoutSets: [{ name: 'วันขา' }], saveFailed: true })
+  })
+
   it('key ของเว็บอื่นในโดเมนเดียวกันไม่เกี่ยว', () => {
     const site = openSite()
     store(FULL)

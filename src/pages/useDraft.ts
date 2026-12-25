@@ -26,6 +26,8 @@ export function useDraft(value: string, normalize: (text: string, start: string)
   }
   return {
     text: edit?.text ?? value,
+    /** ค่าที่ใช้ได้ของข้อความในช่อง ต่างจาก `value` เมื่อแท็บอื่นบันทึกทับ */
+    current: edit?.mine ?? value,
     theirs: edit?.theirs ?? null,
     change: (text: string) => {
       const start = edit?.start ?? value

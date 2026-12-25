@@ -427,6 +427,16 @@ describe('ข้อความที่พิมพ์ค้าง', () => {
     expect(alert()).toHaveTextContent('แท็บอื่นแก้เซ็ตเป็น “9”')
   })
 
+  it('แท็บอื่นแก้จำนวนที่กำลังพิมพ์ แล้วกดบวก นับต่อจากตัวเลขที่เห็นในช่อง', async () => {
+    await openWith('/sets/legs', THREE)
+    await retype(number('ครั้ง สควอต'), '71')
+    changedElsewhere({ ...savedLegs(), items: [item('a', 'squat', { amount: 55 })] })
+    expect(number('ครั้ง สควอต')).toHaveValue('71')
+    await user.click(button('เพิ่มครั้ง สควอต'))
+    expect(number('ครั้ง สควอต')).toHaveValue('72')
+    expect(savedLegs().items[0].amount).toBe(72)
+  })
+
   it('แค่สลับหน้าต่างไม่นับว่าพิมพ์เสร็จ', async () => {
     await openWith('/sets/legs', THREE)
     await user.type(box('โน้ต สควอต'), 'ของฉัน')

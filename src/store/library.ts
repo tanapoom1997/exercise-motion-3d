@@ -99,6 +99,11 @@ export function createLibrary(storage: PersistStorage<LibraryState>) {
     },
   ))
   onOtherTabChange(() => void useStore.persist.rehydrate())
+  // หน้าที่เบราว์เซอร์พักไว้ตอนกดออกไปเว็บอื่นไม่รู้ว่าแท็บอื่นแก้อะไร กลับมาแล้วจึงอ่านใหม่
+  // เว้นแต่ยังบันทึกไม่ได้ เพราะงานล่าสุดมีอยู่ในหน้านี้ที่เดียว
+  window.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted && !useStore.getState().saveFailed) void useStore.persist.rehydrate()
+  })
   return useStore
 }
 
