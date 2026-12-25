@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
 import { getExercise } from '../exercises'
+import { createBackup, readBackup } from './backup'
 import { createLibrary } from './library'
 import type { LibraryState, SetItem } from './library'
 import { libraryStorage } from './storage'
@@ -264,6 +265,94 @@ describe('ชุดฝึก', () => {
     site.getState().addItem(LEGS.id, 'squat')
     expect(legs(site).items).toHaveLength(1)
     expect(site.getState().saveFailed).toBe(true)
+  })
+})
+
+describe('นำเข้าข้อมูล', () => {
+  const ARMS = { id: 'b2', name: 'วันแขน', updatedAt: '2026-12-20T10:00:00.000Z', items: [] }
+  const MINE = { profile: START, favorites: ['plank'], workoutSets: [ARMS] } as LibraryState
+  const EMPTY = { profile: START, favorites: [], workoutSets: [] }
+
+  it('สำรองแล้วนำเข้าในเบราว์เซอร์ที่ว่าง เปิดเว็บใหม่ได้ข้อมูลเดิมครบทุก field', () => {
+    store(FULL)
+    const file = readBackup(createBackup(openSite().getState()).text)
+    if ('error' in file) throw new Error(file.error)
+    localStorage.clear()
+    openSite().getState().importData(file.data, 'replace')
+    expect(data(openSite().getState())).toEqual(FULL)
+    expect(stored()).toEqual({ state: FULL, version: 1 })
+  })
+
+  it('เพิ่มเข้ากับของเดิมหรือแทนที่ทั้งหมด บันทึกครั้งเดียว', () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    for (const [mode, expected] of [
+      ['merge', { profile: START, favorites: ['plank', 'squat', 'jab'], workoutSets: [ARMS, LEGS] }], ['replace', FULL],
+    ] as const) {
+      store(MINE)
+      const site = openSite()
+      write.mockClear()
+      site.getState().importData(FULL, mode)
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(data(openSite().getState())).toEqual(expected)
+    }
+  })
+
+  it('นำไฟล์เดิมเข้าซ้ำแล้วไม่ซ้ำและไม่เขียนเพิ่ม', () => {
+    store(MINE)
+    const site = openSite()
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    for (const mode of ['merge', 'replace'] as const) {
+      site.getState().importData(FULL, mode)
+      write.mockClear()
+      const before = localStorage.getItem(KEY)
+      site.getState().importData(structuredClone(FULL), mode)
+      expect(write).not.toHaveBeenCalled()
+      expect(localStorage.getItem(KEY)).toBe(before)
+    }
+  })
+
+  it('แทนที่ด้วยข้อมูลที่ต่างแค่ลำดับหรือเวลาแก้ ก็ได้ตามไฟล์', () => {
+    store({ ...FULL, workoutSets: [LEGS, ARMS] })
+    const file = { ...FULL, workoutSets: [ARMS, { ...LEGS, updatedAt: '2020-01-01T00:00:00.000Z' }] }
+    openSite().getState().importData(file, 'replace')
+    expect(data(openSite().getState())).toEqual(file)
+  })
+
+  it('รวมกับข้อมูลล่าสุดที่แท็บอื่นเพิ่งบันทึก', () => {
+    store(MINE)
+    const site = openSite()
+    store({ ...MINE, favorites: ['plank', 'lunge'] })
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
+    site.getState().importData(FULL, 'merge')
+    expect(stored().state.favorites).toEqual(['plank', 'lunge', 'squat', 'jab'])
+  })
+
+  it.each(['merge', 'replace'] as const)('บันทึกไม่ได้ (%s): เห็นข้อมูลในหน้านี้ บอกว่าบันทึกไม่ได้ และของเดิมในเครื่องไม่เสีย', (mode) => {
+    store(MINE)
+    const site = openSite()
+    const before = localStorage.getItem(KEY)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    site.getState().importData(FULL, mode)
+    expect(site.getState().saveFailed).toBe(true)
+    expect(site.getState().workoutSets).toContainEqual(LEGS)
+    expect(localStorage.getItem(KEY)).toBe(before)
+  })
+
+  it('ชุดที่เวลาแก้ในไฟล์ผิดปกติยังแก้ต่อได้', () => {
+    const file = readBackup(createBackup({ ...FULL, workoutSets: [{ ...LEGS, updatedAt: '+275760-09-13T00:00:00.000Z' }] }).text)
+    if ('error' in file) throw new Error(file.error)
+    const site = openSite()
+    site.getState().importData(file.data, 'merge')
+    site.getState().renameSet(LEGS.id, 'ขา')
+    expect(site.getState().workoutSets[0].name).toBe('ขา')
+  })
+
+  it('ก่อนอ่านข้อมูลเดิมเสร็จ ไม่ทำอะไร', () => {
+    const setItem = vi.fn()
+    const site = createLibrary({ getItem: () => new Promise(() => {}), setItem, removeItem: () => {} })
+    site.getState().importData(FULL, 'replace')
+    expect(data(site.getState())).toEqual(EMPTY)
+    expect(setItem).not.toHaveBeenCalled()
   })
 })
 
