@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
 import { BACKGROUND_NAMES, LEVEL_NAMES, STANCE_NAMES } from '../exercises/labels'
 import type { Background, Level, Stance } from '../exercises/types'
+import { changeItem, editSet, inRange, newItem, newSet, setName, swapped } from './sets'
 import { KEY, libraryStorage, onOtherTabChange } from './storage'
 
 /** `key` แยกท่าเดียวกันที่อยู่ในชุดเดียวกันมากกว่าหนึ่งครั้ง */
@@ -22,6 +23,17 @@ type Library = LibraryState & {
   setProfile: (patch: Partial<Profile>) => void
   /** เพิ่มเข้าหรือเอาออกจากท่าโปรด */
   toggleFavorite: (id: string) => void
+  /** ได้ id ของชุดใหม่ ก่อน `ready` ไม่สร้างและได้ข้อความว่าง */
+  createSet: (name: string) => string
+  renameSet: (id: string, name: string) => void
+  deleteSet: (id: string) => void
+  /** ต่อท้ายชุดด้วยจำนวนที่แนะนำตาม `profile` ตอนนี้ */
+  addItem: (setId: string, exerciseId: string) => void
+  updateItem: (setId: string, key: string, patch: Partial<Pick<SetItem, 'sets' | 'amount' | 'note'>>) => void
+  moveItem: (setId: string, key: string, by: -1 | 1) => void
+  removeItem: (setId: string, key: string) => void
+  /** ใส่ท่าที่เพิ่งเอาออกกลับที่ตำแหน่ง `index` */
+  restoreItem: (setId: string, item: SetItem, index: number) => void
 }
 
 const VERSION = 1
@@ -29,16 +41,52 @@ const DEFAULT_PROFILE: Profile = { background: 'none', level: 'beginner', stance
 
 export function createLibrary(storage: PersistStorage<LibraryState>) {
   const useStore = create<Library>()(persist(
-    (set, get) => ({
-      profile: DEFAULT_PROFILE, favorites: [], workoutSets: [], ready: false, saveFailed: false,
-      setProfile: (patch) => {
-        if (get().ready) set({ profile: { ...get().profile, ...patch } })
-      },
-      toggleFavorite: (id) => {
-        const { ready, favorites } = get()
-        if (ready) set({ favorites: favorites.includes(id) ? favorites.filter((other) => other !== id) : [...favorites, id] })
-      },
-    }),
+    (set, get) => {
+      const edit = (id: string, change: (set: WorkoutSet) => WorkoutSet) => {
+        const { ready, workoutSets } = get()
+        const next = editSet(workoutSets, id, change)
+        if (ready && next !== workoutSets) set({ workoutSets: next })
+      }
+      const editItems = (id: string, change: (items: SetItem[]) => SetItem[]) => edit(id, (workout) => {
+        const items = change(workout.items)
+        const same = items.length === workout.items.length && items.every((item, i) => item === workout.items[i])
+        return same ? workout : { ...workout, items }
+      })
+      return {
+        profile: DEFAULT_PROFILE, favorites: [], workoutSets: [], ready: false, saveFailed: false,
+        setProfile: (patch) => {
+          if (get().ready) set({ profile: { ...get().profile, ...patch } })
+        },
+        toggleFavorite: (id) => {
+          const { ready, favorites } = get()
+          if (ready) set({ favorites: favorites.includes(id) ? favorites.filter((other) => other !== id) : [...favorites, id] })
+        },
+        createSet: (name) => {
+          const { ready, workoutSets } = get()
+          if (!ready) return ''
+          const created = newSet(name)
+          set({ workoutSets: [...workoutSets, created] })
+          return created.id
+        },
+        renameSet: (id, name) => edit(id, (workout) => {
+          const next = setName(name)
+          return next === workout.name ? workout : { ...workout, name: next }
+        }),
+        deleteSet: (id) => {
+          const { ready, workoutSets } = get()
+          if (ready && workoutSets.some((s) => s.id === id)) set({ workoutSets: workoutSets.filter((s) => s.id !== id) })
+        },
+        addItem: (id, exerciseId) => {
+          const item = newItem(exerciseId, get().profile)
+          if (item) editItems(id, (items) => [...items, item])
+        },
+        updateItem: (id, key, patch) => editItems(id, (items) => items.map((i) => (i.key === key ? changeItem(i, patch) : i))),
+        moveItem: (id, key, by) => editItems(id, (items) => swapped(items, key, by)),
+        removeItem: (id, key) => editItems(id, (items) => items.filter((i) => i.key !== key)),
+        restoreItem: (id, item, index) => editItems(id, (items) =>
+          (items.some((i) => i.key === item.key) ? items : items.toSpliced(index, 0, item))),
+      }
+    },
     {
       name: KEY,
       version: VERSION,
@@ -113,7 +161,12 @@ function clean(saved: unknown): LibraryState {
       stance: known(STANCE_NAMES, stance) ? stance : DEFAULT_PROFILE.stance,
     },
     favorites: list(favorites).filter((id) => typeof id === 'string'),
-    workoutSets: list(workoutSets).filter(isWorkoutSet).map((set) => ({ ...set, items: set.items.filter(isSetItem) })),
+    workoutSets: list(workoutSets).filter(isWorkoutSet).map((set) => ({
+      ...set,
+      items: set.items.filter(isSetItem).map((item) => ({
+        ...item, sets: inRange('sets', item.sets, 1), amount: inRange('amount', item.amount, 1),
+      })),
+    })),
   }
 }
 

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
+import { getExercise } from '../exercises'
 import { createLibrary } from './library'
-import type { LibraryState } from './library'
+import type { LibraryState, SetItem } from './library'
 import { libraryStorage } from './storage'
 
 const KEY = 'exercise-library:v1'
@@ -79,6 +80,190 @@ describe('ท่าโปรด', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
     site.getState().toggleFavorite('squat')
     expect(site.getState()).toMatchObject({ favorites: ['squat'], saveFailed: true })
+  })
+})
+
+describe('ชุดฝึก', () => {
+  const NOW = '2027-01-01T08:00:00.000Z'
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  const ARMS = { id: 'b2', name: 'วันแขน', updatedAt: '2026-12-20T10:00:00.000Z', items: [] }
+  const item = (key: string, exerciseId = 'squat'): SetItem => ({ key, exerciseId, sets: 2, amount: 8, note: '' })
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** เว็บที่มีชุดวันขากับวันแขนอยู่แล้ว โดยวันขามีท่าตามที่ระบุ */
+  const withItems = (...items: SetItem[]) => {
+    store({ ...FULL, workoutSets: [{ ...LEGS, items }, ARMS] })
+    return openSite()
+  }
+  const legs = (site: ReturnType<typeof openSite>) => site.getState().workoutSets.find((s) => s.id === LEGS.id)!
+  const keys = (site: ReturnType<typeof openSite>) => legs(site).items.map((i) => i.key)
+
+  it('สร้างชุดใหม่ต่อท้าย ได้ id กลับมา และเปิดเว็บใหม่ยังอยู่', () => {
+    const site = withItems()
+    const id = site.getState().createSet('  วันอก ')
+    expect(id).toMatch(UUID)
+    expect(openSite().getState().workoutSets).toEqual([
+      { ...LEGS, items: [] }, ARMS, { id, name: 'วันอก', items: [], updatedAt: NOW },
+    ])
+    expect(stored().version).toBe(1)
+  })
+
+  it('ชื่อว่างได้ชื่อ "ชุดฝึกใหม่" ทั้งตอนสร้างและเปลี่ยนชื่อ', () => {
+    const site = withItems()
+    const id = site.getState().createSet('   ')
+    site.getState().renameSet(LEGS.id, '')
+    expect(site.getState().workoutSets.map((s) => s.name)).toEqual(['ชุดฝึกใหม่', 'วันแขน', 'ชุดฝึกใหม่'])
+    site.getState().renameSet(id, ' ขาหนัก ')
+    expect(openSite().getState().workoutSets[2].name).toBe('ขาหนัก')
+  })
+
+  it('สร้าง UUID ที่ไม่ซ้ำได้แม้ไม่มี crypto.randomUUID เช่นเปิดผ่าน http ในวง LAN', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    const site = openSite()
+    const ids = Array.from({ length: 20 }, () => site.getState().createSet('x'))
+    vi.unstubAllGlobals()
+    for (const id of ids) expect(id).toMatch(UUID)
+    expect(new Set(ids).size).toBe(20)
+  })
+
+  it.each(['squat', 'lunge', 'plank', 'shadow-1-2'])('เพิ่ม %s ได้จำนวนที่แนะนำตาม profile ตอนนั้น เปลี่ยน profile ภายหลังไม่แก้ของเดิม', (exerciseId) => {
+    const { recommended } = getExercise(exerciseId)!
+    const site = openSite()
+    const id = site.getState().createSet('รวม')
+    for (const background of ['none', 'trained'] as const) {
+      for (const level of ['beginner', 'intermediate', 'advanced'] as const) {
+        site.getState().setProfile({ background, level })
+        site.getState().addItem(id, exerciseId)
+      }
+    }
+    site.getState().setProfile({ background: 'none', level: 'beginner' })
+    const { items } = openSite().getState().workoutSets[0]
+    expect(items.map(({ sets, amount }) => ({ sets, amount }))).toEqual([
+      ...Object.values(recommended.none), ...Object.values(recommended.trained),
+    ])
+    expect(new Set(items.map((i) => i.key)).size).toBe(6)
+    for (const i of items) expect(i).toMatchObject({ key: expect.stringMatching(UUID), exerciseId, note: '' })
+  })
+
+  it('แก้ท่าเดียวกันที่ซ้ำในชุด เปลี่ยนเฉพาะรายการนั้น', () => {
+    const site = withItems(item('a'), item('b'))
+    site.getState().updateItem(LEGS.id, 'b', { sets: 4, note: 'หนัก' })
+    expect(legs(openSite()).items).toEqual([item('a'), { ...item('b'), sets: 4, note: 'หนัก' }])
+  })
+
+  it.each([
+    [{ sets: 0 }, { sets: 1 }], [{ sets: -3 }, { sets: 1 }], [{ sets: 21 }, { sets: 20 }], [{ sets: 20 }, { sets: 20 }],
+    [{ amount: 0 }, { amount: 1 }], [{ amount: 1000 }, { amount: 999 }], [{ amount: Infinity }, { amount: 999 }],
+    [{ amount: 12.4 }, { amount: 12 }], [{ sets: NaN }, { sets: 2 }], [{ amount: NaN }, { amount: 8 }],
+    [{ sets: undefined }, { sets: 2 }],
+  ])('แก้เป็น %j ได้ %j', (patch, expected) => {
+    const site = withItems(item('a'))
+    site.getState().updateItem(LEGS.id, 'a', patch)
+    expect(legs(site).items).toEqual([{ ...item('a'), ...expected }])
+  })
+
+  it('ค่าผิดช่วงในข้อมูลเดิมถูกปรับเข้าช่วงโดยท่ากับโน้ตยังอยู่', () => {
+    const site = withItems({ ...item('a'), sets: 0, amount: 5000, note: 'x' }, { ...item('b'), sets: 99, amount: -1 }, { ...item('c'), sets: 2.6 })
+    expect(legs(site).items).toEqual([
+      { ...item('a'), sets: 1, amount: 999, note: 'x' }, { ...item('b'), sets: 20, amount: 1 }, { ...item('c'), sets: 3 },
+    ])
+  })
+
+  it('เลื่อนขึ้นและลงได้ทีละตำแหน่ง ท่าแรกขึ้นหรือท่าสุดท้ายลงไม่มีผล', () => {
+    const site = withItems(item('a'), item('b'), item('c'))
+    const { moveItem } = site.getState()
+    moveItem(LEGS.id, 'c', -1)
+    expect(keys(site)).toEqual(['a', 'c', 'b'])
+    moveItem(LEGS.id, 'a', 1)
+    expect(keys(openSite())).toEqual(['c', 'a', 'b'])
+    const before = localStorage.getItem(KEY)
+    moveItem(LEGS.id, 'c', -1)
+    moveItem(LEGS.id, 'b', 1)
+    expect(localStorage.getItem(KEY)).toBe(before)
+  })
+
+  it('เอาออกแล้วเอากลับมาได้ที่เดิมพร้อมจำนวนกับโน้ต และกลับมาซ้ำไม่ได้', () => {
+    const middle = { ...item('b', 'lunge'), sets: 5, note: 'ช้า' }
+    const site = withItems(item('a'), middle, item('c'))
+    site.getState().removeItem(LEGS.id, 'b')
+    expect(keys(openSite())).toEqual(['a', 'c'])
+    site.getState().restoreItem(LEGS.id, middle, 1)
+    site.getState().restoreItem(LEGS.id, middle, 0)
+    expect(legs(openSite()).items).toEqual([item('a'), middle, item('c')])
+  })
+
+  it('ลบเฉพาะชุดที่เลือก', () => {
+    const site = withItems(item('a'))
+    site.getState().deleteSet(LEGS.id)
+    expect(openSite().getState().workoutSets).toEqual([ARMS])
+  })
+
+  it('แก้ชุดหนึ่งไม่กระทบอีกชุด ท่าโปรด หรือ profile', () => {
+    const site = withItems(item('a'), item('b'))
+    const { renameSet, addItem, updateItem, moveItem, removeItem } = site.getState()
+    renameSet(LEGS.id, 'ขา')
+    addItem(LEGS.id, 'plank')
+    updateItem(LEGS.id, 'a', { sets: 9 })
+    moveItem(LEGS.id, 'a', 1)
+    removeItem(LEGS.id, 'b')
+    const { profile, favorites, workoutSets } = openSite().getState()
+    expect({ profile, favorites }).toEqual({ profile: FULL.profile, favorites: FULL.favorites })
+    expect(workoutSets[1]).toEqual(ARMS)
+    expect(workoutSets[0].items.map((i) => i.exerciseId)).toEqual(['squat', 'plank'])
+  })
+
+  it.each<[string, (s: ReturnType<ReturnType<typeof openSite>['getState']>) => void]>([
+    ['เปลี่ยนชื่อ', (s) => s.renameSet(LEGS.id, 'ขา')], ['เพิ่มท่า', (s) => s.addItem(LEGS.id, 'plank')],
+    ['แก้โน้ต', (s) => s.updateItem(LEGS.id, 'a', { note: 'x' })], ['เลื่อน', (s) => s.moveItem(LEGS.id, 'a', 1)],
+    ['เอาออก', (s) => s.removeItem(LEGS.id, 'a')], ['เอากลับ', (s) => s.restoreItem(LEGS.id, item('z'), 0)],
+  ])('%sแล้ว updatedAt ใหม่ขึ้นเสมอ แม้นาฬิกาเครื่องเดินถอยหลัง', (_, edit) => {
+    const site = withItems(item('a'), item('b'))
+    edit(site.getState())
+    expect(legs(site).updatedAt).toBe(NOW)
+    vi.setSystemTime('2020-01-01')
+    site.getState().renameSet(LEGS.id, 'อีกครั้ง')
+    expect(legs(site).updatedAt > NOW).toBe(true)
+  })
+
+  it('updatedAt เดิมไม่ใช่วันที่ก็ยังแก้ชุดได้', () => {
+    store({ ...FULL, workoutSets: [{ ...LEGS, updatedAt: 'เมื่อวาน' }] })
+    const site = openSite()
+    site.getState().renameSet(LEGS.id, 'ขา')
+    expect(legs(site)).toMatchObject({ name: 'ขา', updatedAt: NOW })
+  })
+
+  it('ค่าเดิม ชุดหรือรายการที่ไม่มี และท่าที่ไม่มีในคลัง ไม่ทำให้พังและไม่เขียนอะไร', () => {
+    const site = withItems(item('a'))
+    const before = localStorage.getItem(KEY)
+    const s = site.getState()
+    s.renameSet(LEGS.id, LEGS.name)
+    s.updateItem(LEGS.id, 'a', { sets: 2, amount: 8, note: '' })
+    s.renameSet('ไม่มี', 'x')
+    s.deleteSet('ไม่มี')
+    s.addItem('ไม่มี', 'squat')
+    s.addItem(LEGS.id, 'unknown')
+    s.updateItem(LEGS.id, 'ไม่มี', { sets: 3 })
+    s.moveItem(LEGS.id, 'ไม่มี', 1)
+    s.removeItem(LEGS.id, 'ไม่มี')
+    expect(localStorage.getItem(KEY)).toBe(before)
+  })
+
+  it('ท่าที่ไม่มีในคลังยังอยู่ครบ และแก้ เลื่อน หรือเอาออกได้', () => {
+    const site = withItems(item('a'), item('b', 'from-the-future'))
+    site.getState().updateItem(LEGS.id, 'b', { note: 'เก็บไว้' })
+    site.getState().moveItem(LEGS.id, 'b', -1)
+    expect(legs(openSite()).items).toEqual([{ ...item('b', 'from-the-future'), note: 'เก็บไว้' }, item('a')])
+    site.getState().removeItem(LEGS.id, 'b')
+    expect(keys(openSite())).toEqual(['a'])
+  })
+
+  it('บันทึกไม่ได้: ชุดยังใช้ได้ในหน้านี้และบอกว่าบันทึกไม่ได้', () => {
+    const site = withItems()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    site.getState().addItem(LEGS.id, 'squat')
+    expect(legs(site).items).toHaveLength(1)
+    expect(site.getState().saveFailed).toBe(true)
   })
 })
 
@@ -174,6 +359,9 @@ describe('ที่เก็บแบบ async เช่น Backend', () => {
     expect(site.getState().ready).toBe(false)
     site.getState().setProfile({ level: 'intermediate' })
     site.getState().toggleFavorite('squat')
+    expect(site.getState().createSet('x')).toBe('')
+    site.getState().deleteSet(LEGS.id)
+    expect(site.getState().workoutSets).toEqual([])
     expect(setItem).not.toHaveBeenCalled()
     reads[0].resolve({ state: FULL, version: 1 })
     await settled()
@@ -184,6 +372,20 @@ describe('ที่เก็บแบบ async เช่น Backend', () => {
     expect(setItem).toHaveBeenCalledExactlyOnceWith(KEY, {
       state: { ...FULL, profile: { ...FULL.profile, level: 'beginner' } }, version: 1,
     })
+  })
+
+  it('สร้างชุดและเพิ่มท่าหลังโหลดเสร็จ ส่งข้อมูลครบไปที่เก็บ', async () => {
+    const { site, reads, setItem } = remote()
+    reads[0].resolve({ state: FULL, version: 1 })
+    await settled()
+    const id = site.getState().createSet('วันอก')
+    site.getState().addItem(id, 'push-up')
+    await settled()
+    const { state } = setItem.mock.lastCall![1]
+    expect(state).toEqual(data(site.getState()))
+    expect(state.workoutSets).toEqual([LEGS, expect.objectContaining({
+      id, name: 'วันอก', items: [expect.objectContaining({ exerciseId: 'push-up', ...getExercise('push-up')!.recommended.trained.advanced })],
+    })])
   })
 
   it('บันทึกแล้วล้มทีหลังก็ตั้ง saveFailed และตัวเลือกยังอยู่', async () => {
