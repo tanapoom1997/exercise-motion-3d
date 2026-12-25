@@ -294,6 +294,15 @@ describe('เลื่อนลำดับ', () => {
   })
 })
 
+it('ชื่อท่าที่ลงท้ายด้วยตัวเลขไม่ติดกับคำที่ตามมา', async () => {
+  await openWith('/sets/legs', legs(item('a', 'squat'), item('b', 'shadow-1-2')))
+  await user.click(button('เลื่อนคอมโบ 1-2 ขึ้น'))
+  expect(screen.getByRole('status')).toHaveTextContent('คอมโบ 1-2 อยู่ลำดับที่ 1 จาก 2')
+  expect(button('เลื่อนคอมโบ 1-2 ลง')).toBeInTheDocument()
+  await user.click(button('เอาคอมโบ 1-2 ออก'))
+  expect(button('เอาคอมโบ 1-2 กลับมา')).toBeInTheDocument()
+})
+
 describe('เอาท่าออก', () => {
   it('ท่าค้างที่เดิมให้เอากลับมาได้พร้อมจำนวนกับโน้ต โดยโฟกัสไม่หลุด', async () => {
     await openWith('/sets/legs', THREE)
@@ -489,6 +498,12 @@ describe('เพิ่มเข้าชุดฝึกจากหน้าท�
     expect(names()).toEqual(['ลันจ์'])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(saved().workoutSets).toMatchObject([{ name: 'วันขา', items: [{ exerciseId: 'lunge', sets: 2, amount: 5, note: '' }] }])
+  })
+
+  it('บอกผลโดยเว้นวรรคหลังชื่อท่าที่ลงท้ายด้วยตัวเลข', async () => {
+    await openWith('/e/shadow-1-2', ARMS)
+    await user.click((await openDialog()).getByRole('button', { name: /วันแขน/ }))
+    expect(screen.getByRole('dialog', { name: 'เพิ่มคอมโบ 1-2 เข้า “วันแขน” แล้ว' })).toBeInTheDocument()
   })
 
   it('เลือกชุดที่มีอยู่: ชุดที่แก้ล่าสุดอยู่บนสุด บอกว่าชุดไหนมีท่านี้แล้ว และเพิ่มซ้ำได้', async () => {

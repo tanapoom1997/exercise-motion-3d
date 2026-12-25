@@ -1,6 +1,9 @@
 import type { Muscle } from '../figure/parts'
 import type { Background, Exercise, Level, Stance } from './types'
 
+/** ชื่อท่าสำหรับต่อด้วยคำไทยทันที ภาษาไทยเขียนติดกัน แต่ชื่อที่ลงท้ายด้วยตัวเลขต้องเว้นวรรคก่อน */
+export const nameBefore = (name: string) => (/[\u0e00-\u0e7f]$/.test(name) ? name : `${name} `)
+
 /** ชื่อกล้ามเนื้อที่คนฝึกใช้เรียก ไม่ใช่ศัพท์กายวิภาค */
 export const MUSCLE_NAMES: Record<Muscle, string> = {
   chest: 'อก', shoulders: 'ไหล่', biceps: 'หน้าแขน', triceps: 'หลังแขน', forearms: 'ปลายแขน',

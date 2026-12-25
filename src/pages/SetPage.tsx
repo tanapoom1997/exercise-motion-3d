@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { getExercise } from '../exercises'
 import { UNITS } from '../exercises/dose'
+import { nameBefore } from '../exercises/labels'
 import { useLibrary } from '../store/library'
 import type { SetItem, WorkoutSet } from '../store/library'
 import { setName } from '../store/sets'
@@ -76,7 +77,7 @@ function Editor({ set, onDelete }: { set: WorkoutSet; onDelete: () => void }) {
 
   const move = (item: SetItem, by: -1 | 1) => {
     moveItem(id, item.key, by)
-    setMoved(`${nameOf(item)}อยู่ลำดับที่ ${items.indexOf(item) + 1 + by} จาก ${items.length}`)
+    setMoved(`${nameBefore(nameOf(item))}อยู่ลำดับที่ ${items.indexOf(item) + 1 + by} จาก ${items.length}`)
   }
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
@@ -170,7 +171,7 @@ function ItemRow({ setId, item, gone, first, last, thumbnail, onMove, onRestore 
           <h2 className="truncate line-through">{name}</h2>
           <p className="text-sm">เอาออกแล้ว</p>
         </div>
-        <Button ref={toggle} variant="outline" aria-label={`เอา${name}กลับมา`} className="h-11 px-3 text-base" onClick={swap(onRestore)}>
+        <Button ref={toggle} variant="outline" aria-label={`เอา${nameBefore(name)}กลับมา`} className="h-11 px-3 text-base" onClick={swap(onRestore)}>
           <Undo2 aria-hidden /> เอากลับมา
         </Button>
       </li>
@@ -199,8 +200,8 @@ function ItemRow({ setId, item, gone, first, last, thumbnail, onMove, onRestore 
         )
         : <div className="flex min-w-0 items-center gap-3 sm:gap-4">{heading}</div>}
       <div className="flex self-center">
-        <MoveButton label={`เลื่อน${name}ขึ้น`} atEnd={first} onClick={move(-1, first)}><ArrowUp aria-hidden className="size-5" /></MoveButton>
-        <MoveButton label={`เลื่อน${name}ลง`} atEnd={last} onClick={move(1, last)}><ArrowDown aria-hidden className="size-5" /></MoveButton>
+        <MoveButton label={`เลื่อน${nameBefore(name)}ขึ้น`} atEnd={first} onClick={move(-1, first)}><ArrowUp aria-hidden className="size-5" /></MoveButton>
+        <MoveButton label={`เลื่อน${nameBefore(name)}ลง`} atEnd={last} onClick={move(1, last)}><ArrowDown aria-hidden className="size-5" /></MoveButton>
       </div>
       <div className="col-span-full grid grid-cols-2 gap-3 sm:col-span-1 sm:w-76 sm:self-center">
         <NumberField field="sets" value={sets} unit={round} of={name} onSave={(value) => updateItem(setId, key, { sets: value })} />
@@ -212,7 +213,7 @@ function ItemRow({ setId, item, gone, first, last, thumbnail, onMove, onRestore 
       <div className="col-span-full flex items-start gap-2">
         <NoteField setId={setId} item={item} name={name} />
         <Button
-          ref={toggle} variant="ghost" aria-label={`เอา${name}ออก`} className="-mr-3 h-11 px-3 text-base text-muted-foreground sm:mr-0"
+          ref={toggle} variant="ghost" aria-label={`เอา${nameBefore(name)}ออก`} className="-mr-3 h-11 px-3 text-base text-muted-foreground sm:mr-0"
           onClick={swap(() => removeItem(setId, key))}
         >
           เอาออก

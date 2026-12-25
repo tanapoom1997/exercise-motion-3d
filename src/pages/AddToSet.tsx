@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { formatDose } from '../exercises/dose'
+import { nameBefore } from '../exercises/labels'
 import type { Exercise } from '../exercises/types'
 import { useLibrary } from '../store/library'
 import { NewSetForm } from './NewSetForm'
@@ -48,7 +49,7 @@ function Choices({ exercise }: { exercise: Exercise }) {
     <>
       <DialogHeader className="pr-10">
         <DialogTitle className="text-xl leading-snug font-semibold wrap-anywhere">
-          {added ? `เพิ่ม${nameTh}เข้า “${added.name}” แล้ว` : 'เพิ่มเข้าชุดฝึก'}
+          {added ? `เพิ่ม${nameBefore(nameTh)}เข้า “${added.name}” แล้ว` : 'เพิ่มเข้าชุดฝึก'}
         </DialogTitle>
         <DialogDescription className="text-base">
           {added ? `${dose} แก้จำนวนและจดโน้ตได้ในหน้าชุดฝึก` : `${nameTh} ${dose}`}
