@@ -252,6 +252,14 @@ describe('บันทึกไม่ได้', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(FAILED)
   })
 
+  it('ในหน้าท่าข้อความมีที่ของตัวเอง ไม่ลอยทับชื่อท่าหรือปุ่ม', async () => {
+    open('/e/squat')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    await user.click(level('สูง'))
+    // jsdom ไม่คำนวณตำแหน่ง จึงกันได้แค่ไม่ให้กลับไปลอยนอกหน้า ตำแหน่งจริงต้องดูในเบราว์เซอร์
+    for (let box = screen.getByRole('alert').parentElement; box; box = box.parentElement) expect(box.className).not.toMatch(/\b(fixed|absolute)\b/)
+  })
+
   it('ปิดข้อความได้ และขึ้นใหม่เมื่อล้มอีกครั้งหลังเคยบันทึกได้', async () => {
     open('/e/squat')
     const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })

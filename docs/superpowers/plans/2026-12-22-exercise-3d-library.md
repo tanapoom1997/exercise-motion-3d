@@ -69,7 +69,7 @@
 | 12 | ✅ จำนวนที่แนะนำ | `feat/recommended-amounts` | Task 6: store และส่วน "ควรทำกี่ครั้ง" | เลือกพื้นฐานกับระดับแล้วจำได้ | ดูหน้าตา |
 | 13 | ✅ ท่าโปรด | `feat/favorites` | Task 6: ท่าโปรด | บันทึกและกรองท่าโปรดได้ | ดูหน้าตา |
 | 14 | ✅ ชุดฝึก | `feat/workout-sets` | Task 6: ชุดฝึกและโน้ต | จัดชุดฝึกได้ครบ | ดูหน้าตา |
-| 15 | ตรวจรวม | `chore/final-check` | Task 7 | ผ่านทั้งมือถือ คอม และคีย์บอร์ด | ลองใช้จริง |
+| 15 | ✅ ตรวจรวม | `chore/final-check` | Task 7 | ผ่านทั้งมือถือ คอม และคีย์บอร์ด | ลองใช้จริง |
 
 เทสต์ของแต่ละแถวครอบเฉพาะท่าและหน้าที่มีแล้วในแถวนั้น จำนวนรวมต่อหมวดตรวจครบที่แถว 9
 
@@ -207,7 +207,7 @@ exercises: Exercise[]; getExercise(id: string): Exercise | undefined
 
 | ท่า | หมวด | กล้ามเนื้อหลัก / รอง | อุปกรณ์ | ความยากของท่า | จุดที่ต้องนิ่ง |
 |---|---|---|---|---|---|
-| สควอต Squat | บอดี้เวท | quads, glutes / hamstrings, lowerBack | ไม่มี | ง่าย | เท้าสองข้าง |
+| สควอต Squat | บอดี้เวท | quads, glutes / hamstrings, lowerBack, abs | ไม่มี | ง่าย | เท้าสองข้าง |
 | ลันจ์ Lunge | บอดี้เวท | quads, glutes / hamstrings, calves | ไม่มี | ง่าย | เท้าหน้า |
 | วิดพื้น Push-up | บอดี้เวท | chest, triceps / shoulders, abs | ไม่มี | กลาง | มือ จมูกเท้า |
 | แพลงก์ Plank | บอดี้เวท | abs, obliques / shoulders, lowerBack | ไม่มี | ง่าย | ศอก จมูกเท้า |

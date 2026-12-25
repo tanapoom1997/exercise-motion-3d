@@ -46,6 +46,8 @@ export function ExerciseViewer({ exercise, stance, onStanceChange }: {
   const [body, setBody] = useState<Body>()
   const [problem, setProblem] = useState<keyof typeof PROBLEMS>()
   const ready = body !== undefined && !problem
+  // วาดภาพแรกช้ากว่าโมเดลมาถึง และแท็บที่ซ่อนอยู่ยังไม่วาดจนกว่าจะเปิดดู
+  const [drawn, setDrawn] = useState(false)
   const [playing, setPlaying] = useState(() => !reducedMotion())
   const [speed, setSpeed] = useState(1)
   const [time, setTime] = useState(0)
@@ -81,7 +83,7 @@ export function ExerciseViewer({ exercise, stance, onStanceChange }: {
     canvas.setAttribute('role', 'img')
     let made: Stage
     try {
-      made = new Stage(canvas, body, () => setProblem('graphics'))
+      made = new Stage(canvas, body, () => setProblem('graphics'), () => setDrawn(true))
     } catch (error) {
       console.error(error)
       setProblem('graphics')
@@ -97,6 +99,7 @@ export function ExerciseViewer({ exercise, stance, onStanceChange }: {
       made.dispose()
       canvas.remove()
       stage.current = null
+      setDrawn(false)
     }
   }, [body, problem])
 
@@ -171,8 +174,9 @@ export function ExerciseViewer({ exercise, stance, onStanceChange }: {
           </div>
         )}
         <div ref={host} className={problem ? 'hidden' : 'relative min-h-0 flex-1'}>
-          {!ready && (
-            <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground">
+          {/* ทับ canvas ไว้ เพราะ canvas ที่ยังไม่ได้วาดเป็นช่องเปล่า */}
+          {!drawn && (
+            <p role="status" className="absolute inset-0 z-1 flex items-center justify-center gap-2 bg-(--stage) text-muted-foreground">
               <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" /> กำลังโหลดตัวละคร
             </p>
           )}
