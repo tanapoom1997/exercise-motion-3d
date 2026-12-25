@@ -2,6 +2,7 @@ import { barbellRow } from './barbell-row'
 import { bicepsCurl } from './biceps-curl'
 import { boxingStance } from './boxing-stance'
 import { burpee } from './burpee'
+import { calfRaise } from './calf-raise'
 import { cross } from './cross'
 import { deadlift } from './deadlift'
 import { dumbbellRow } from './dumbbell-row'
@@ -16,6 +17,7 @@ import { plank } from './plank'
 import { pushUp } from './push-up'
 import { rearHook } from './rear-hook'
 import { rearUppercut } from './rear-uppercut'
+import { romanianDeadlift } from './romanian-deadlift'
 import { shadowJabFootwork } from './shadow-jab-footwork'
 import { shadowOneTwo } from './shadow-1-2'
 import { shadowOneTwoSlipTwo } from './shadow-1-2-slip-2'
@@ -23,13 +25,14 @@ import { shadowOneTwoThree } from './shadow-1-2-3'
 import { shoulderPress } from './shoulder-press'
 import { sitUp } from './sit-up'
 import { squat } from './squat'
+import { superman } from './superman'
 import type { Exercise } from './types'
 
 /** ท่าทั้งหมด เรียงตามหมวดและลำดับในดีไซน์ เพิ่มท่าใหม่โดยสร้างไฟล์ของท่านั้นแล้วใส่ในรายการนี้ */
 export const exercises: Exercise[] = [
-  squat, lunge, pushUp, plank, sitUp, gluteBridge,
+  squat, lunge, pushUp, plank, sitUp, gluteBridge, superman, calfRaise,
   jumpingJack, mountainClimber, burpee,
-  deadlift, bicepsCurl, shoulderPress, dumbbellRow, barbellRow,
+  deadlift, bicepsCurl, shoulderPress, dumbbellRow, barbellRow, romanianDeadlift,
   boxingStance, jab, cross, leadHook, rearHook, leadUppercut, rearUppercut,
   shadowJabFootwork, shadowOneTwo, shadowOneTwoThree, shadowOneTwoSlipTwo,
 ]

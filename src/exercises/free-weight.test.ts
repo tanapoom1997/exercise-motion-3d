@@ -24,6 +24,7 @@ const CASES: [string, Hand, Vector3][] = [
   ['shoulder-press', 'gripOver', FORWARD],
   ['dumbbell-row', 'fist', INWARD],
   ['barbell-row', 'gripOver', BACKWARD],
+  ['romanian-deadlift', 'gripOver', BACKWARD],
 ]
 
 it('ครอบทุกท่าในหมวดฟรีเวท', () => {

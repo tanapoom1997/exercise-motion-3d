@@ -69,7 +69,7 @@ const TABLE = new Map(readFileSync('docs/superpowers/specs/2026-12-22-exercise-3
   }))
 
 describe('ตัวเลขตรงกับตารางในดีไซน์', () => {
-  it('ตารางมีครบ 25 ท่า ท่าละ 6 ช่อง', () => {
+  it('ตารางมีครบ 28 ท่า ท่าละ 6 ช่อง', () => {
     expect([...TABLE.keys()]).toEqual(exercises.map((e) => e.nameTh))
     for (const cells of TABLE.values()) expect(cells).toHaveLength(6)
   })
@@ -166,7 +166,7 @@ describe('ตัวเลือกในหน้าคลัง', () => {
   it('แยกจากตัวกรอง: ไม่ซ่อนท่า ไม่อยู่ใน URL และปุ่มล้างตัวกรองไม่แตะ', async () => {
     open()
     await user.selectOptions(choice('ระดับของคุณ'), 'ระดับปานกลาง')
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(25)
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(28)
     expect(window.location.hash).toBe('#/')
     expect(screen.queryByRole('button', { name: 'ล้างตัวกรอง' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('search')).queryByRole('combobox', { name: 'ระดับของคุณ' })).not.toBeInTheDocument()
@@ -299,7 +299,7 @@ describe('ข้อมูลมาช้า เช่นเมื่อใช้
   it('หน้าคลัง: เห็นท่าครบแต่ยังไม่แสดงตัวเลขเริ่มต้นและยังเลือกไม่ได้ จนโหลดเสร็จ', async () => {
     open()
     await reload('/')
-    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(25)
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(28)
     expect(screen.getByRole('main')).not.toHaveTextContent(/\d (เซ็ต|ยก)/)
     expect(choice('พื้นฐานของคุณ')).toBeDisabled()
     expect(choice('ระดับของคุณ')).toBeDisabled()

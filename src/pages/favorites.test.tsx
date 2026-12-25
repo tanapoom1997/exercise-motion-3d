@@ -83,7 +83,7 @@ describe('ปุ่มโปรด', () => {
     expect(isFavorite('สควอต')).toBe('true')
     expect(isFavorite('ลันจ์')).toBe('false')
     expect(address()).toBe('#/')
-    expect(cards()).toHaveLength(25)
+    expect(cards()).toHaveLength(28)
     await user.click(card('สควอต'))
     await page('สควอต')
     expect(address()).toBe('#/e/squat')
@@ -140,7 +140,7 @@ describe('ตัวกรองท่าโปรด', () => {
     expect(counts()).toEqual(['ทั้งหมด 3 ท่า', 'บอดี้เวท 1 ท่า', 'คาร์ดิโอ 1 ท่า', 'ฟรีเวท 0 ท่า', 'มวย 1 ท่า', 'ชกลม 0 ท่า'])
     expect(address()).toBe('#/?favorite=1')
     await user.click(onlyFavorites())
-    expect(cards()).toHaveLength(25)
+    expect(cards()).toHaveLength(28)
     expect(address()).toBe('#/')
   })
 
@@ -341,6 +341,6 @@ describe('ข้อมูลมาช้า เช่นเมื่อใช้
 
   it('ไม่ได้กรองท่าโปรด จำนวนในแถบหมวดขึ้นได้เลยไม่ต้องรอ', async () => {
     await reload('/')
-    expect(counts()[0]).toBe('ทั้งหมด 25 ท่า')
+    expect(counts()[0]).toBe('ทั้งหมด 28 ท่า')
   })
 })

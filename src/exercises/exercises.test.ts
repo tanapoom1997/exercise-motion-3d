@@ -26,13 +26,15 @@ it('หาท่าจาก id ได้ และ id ไม่ซ้ำกั�
   expect(getExercise('no-such-exercise')).toBeUndefined()
 })
 
-it('มีครบ 25 ท่า แบ่ง 5 หมวดเป็น 6/3/5/7/4 ตามลำดับในดีไซน์', () => {
-  expect(exercises).toHaveLength(25)
-  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([6, 3, 5, 7, 4])
+it('มีครบ 28 ท่า แบ่ง 5 หมวดเป็น 8/3/6/7/4 ตามลำดับในดีไซน์', () => {
+  expect(exercises).toHaveLength(28)
+  expect(CATEGORIES.map(({ id }) => exercises.filter((e) => e.category === id).length)).toEqual([8, 3, 6, 7, 4])
   const idsIn = (category: Category) => exercises.filter((e) => e.category === category).map((e) => e.id)
-  expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge'])
+  expect(idsIn('bodyweight')).toEqual(['squat', 'lunge', 'push-up', 'plank', 'sit-up', 'glute-bridge', 'superman', 'calf-raise'])
   expect(idsIn('cardio')).toEqual(['jumping-jack', 'mountain-climber', 'burpee'])
-  expect(idsIn('freeWeight')).toEqual(['deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row'])
+  expect(idsIn('freeWeight')).toEqual([
+    'deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row', 'romanian-deadlift',
+  ])
   expect(idsIn('boxing')).toEqual([
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
   ])
@@ -41,8 +43,9 @@ it('มีครบ 25 ท่า แบ่ง 5 หมวดเป็น 6/3/5/7
 
 it('ข้อมูลท่าตรงกับตารางในแผน', () => {
   const facts = [
-    'lunge', 'plank', 'sit-up', 'glute-bridge', 'jumping-jack', 'mountain-climber', 'burpee',
-    'deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row',
+    'lunge', 'plank', 'sit-up', 'glute-bridge', 'superman', 'calf-raise',
+    'jumping-jack', 'mountain-climber', 'burpee',
+    'deadlift', 'biceps-curl', 'shoulder-press', 'dumbbell-row', 'barbell-row', 'romanian-deadlift',
     'boxing-stance', 'jab', 'cross', 'lead-hook', 'rear-hook', 'lead-uppercut', 'rear-uppercut',
     'shadow-jab-footwork', 'shadow-1-2', 'shadow-1-2-3', 'shadow-1-2-slip-2',
   ].map((id) => {
@@ -54,6 +57,8 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'แพลงก์ | Plank | seconds | easy | none | abs,obliques | shoulders,lowerBack',
     'ซิตอัพ | Sit-up | reps | easy | none | abs | obliques',
     'กลูตบริดจ์ | Glute bridge | reps | easy | none | glutes | hamstrings,lowerBack',
+    'ซูเปอร์แมน | Superman | reps | easy | none | lowerBack | glutes,hamstrings',
+    'เขย่งปลายเท้า | Calf raise | reps | easy | none | calves | quads',
     'จัมปิงแจ็ก | Jumping jack | seconds | easy | none | calves,shoulders | quads,glutes',
     'เมาน์เทนไคลเมอร์ | Mountain climber | seconds | medium | none | abs | shoulders,quads,obliques',
     'เบอร์พี | Burpee | reps | hard | none | quads,chest | shoulders,triceps,abs,glutes',
@@ -62,6 +67,7 @@ it('ข้อมูลท่าตรงกับตารางในแผน'
     'โชลเดอร์เพรส | Shoulder press | reps | medium | dumbbells | shoulders | triceps,traps',
     'ดัมเบลโรว์ | Dumbbell row | reps | easy | dumbbells | lats,traps | biceps,forearms',
     'บาร์เบลโรว์ | Barbell row | reps | medium | barbell | lats,traps | biceps,lowerBack,hamstrings',
+    'โรมาเนียนเดดลิฟต์ | Romanian deadlift | reps | medium | barbell | hamstrings,glutes | lowerBack,forearms',
     'ท่ายืนและตั้งการ์ด | Boxing stance | seconds | easy | none | calves,shoulders | abs,quads',
     'แย็บ | Jab | reps | easy | none | shoulders,triceps | abs,calves',
     'หมัดตรง | Cross | reps | easy | none | shoulders,obliques | chest,triceps,glutes,calves',
@@ -84,6 +90,8 @@ const DOSES: Record<string, string> = {
   plank: '2×10 2×20 3×20 3×30 3×45 3×60',
   'sit-up': '2×6 2×10 3×10 3×12 3×15 4×20',
   'glute-bridge': '2×8 2×12 3×12 3×12 3×15 4×20',
+  superman: '2×6 2×10 3×10 3×10 3×12 4×15',
+  'calf-raise': '2×10 2×15 3×15 3×15 3×20 4×25',
   'jumping-jack': '2×15 2×20 3×20 3×30 3×45 4×45',
   'mountain-climber': '2×10 2×15 3×20 3×20 3×30 4×40',
   burpee: '2×3 2×5 3×5 3×6 3×10 4×12',
@@ -92,6 +100,7 @@ const DOSES: Record<string, string> = {
   'shoulder-press': '2×8 2×10 3×8 3×8 3×10 4×10',
   'dumbbell-row': '2×8 2×10 3×10 3×10 3×12 4×12',
   'barbell-row': '2×6 2×8 3×8 3×8 3×10 4×10',
+  'romanian-deadlift': '2×8 2×10 3×8 3×8 3×10 4×10',
   'boxing-stance': '2×20 2×30 3×30 3×30 3×45 3×60',
   jab: '2×10 2×15 3×15 3×15 3×20 4×25',
   cross: '2×8 2×12 3×12 3×12 3×20 4×20',
