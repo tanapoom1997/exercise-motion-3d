@@ -110,6 +110,26 @@ it('หยุดวาดเมื่อแท็บถูกซ่อน แล
   expect(gl.render).toHaveBeenCalledTimes(1)
 })
 
+it('แจ้งครั้งเดียวเมื่อวาดภาพแรกเสร็จ แท็บที่ซ่อนอยู่ยังไม่แจ้งจนกว่าจะเปิดดู', () => {
+  hideTab(true)
+  gl.render.mockClear()
+  const drawn = vi.fn(() => expect(gl.render).toHaveBeenCalledTimes(1))
+  const waiting = new Stage(canvas, body, () => {}, drawn)
+  waiting.setExercise(squat)
+  waiting.resize()
+  nextFrame()
+  expect(drawn).not.toHaveBeenCalled()
+  // ฉากของเทสต์อื่นอยู่บน document เดียวกัน คืนก่อนจึงนับการวาดของฉากนี้ฉากเดียว
+  stage.dispose()
+  hideTab(false)
+  nextFrame()
+  expect(drawn).toHaveBeenCalledTimes(1)
+  waiting.setTime(0.3)
+  nextFrame()
+  expect(drawn).toHaveBeenCalledTimes(1)
+  waiting.dispose()
+})
+
 it('ใช้สีจากตัวแปรธีมทั้งพื้นหลังและกล้ามเนื้อที่เน้น', () => {
   const [scene] = lastRender()
   expect(scene.background).toEqual(new Color(THEME['--stage']))

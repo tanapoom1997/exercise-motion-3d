@@ -55,6 +55,7 @@ const light = (intensity: number, x: number, y: number, z: number) => {
 export class Stage {
   readonly #canvas: HTMLCanvasElement
   readonly #onContextLost: () => void
+  #onDrawn: (() => void) | undefined
   readonly #renderer: WebGLRenderer
   readonly #scene = new Scene()
   readonly #camera = new PerspectiveCamera(FOV, 1, 0.1, 40)
@@ -73,9 +74,11 @@ export class Stage {
   #frame = 0
   #disposed = false
 
-  constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void) {
+  /** `onDrawn` ถูกเรียกครั้งเดียวเมื่อภาพแรกอยู่บน `canvas` แล้ว ก่อนหน้านั้น `canvas` ยังว่าง */
+  constructor(canvas: HTMLCanvasElement, body: Body, onContextLost: () => void, onDrawn?: () => void) {
     this.#canvas = canvas
     this.#onContextLost = onContextLost
+    this.#onDrawn = onDrawn
     this.#renderer = new WebGLRenderer({ canvas, antialias: true })
     this.#renderer.shadowMap.enabled = true
 
@@ -278,6 +281,8 @@ export class Stage {
     this.#frame = requestAnimationFrame(() => {
       this.#frame = 0
       this.#draw(this.#controls.getAzimuthalAngle())
+      this.#onDrawn?.()
+      this.#onDrawn = undefined
     })
   }
 

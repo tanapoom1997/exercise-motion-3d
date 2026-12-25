@@ -11,6 +11,7 @@ type FakeStage = {
   canvas: HTMLCanvasElement
   body: unknown
   loseContext: () => void
+  drawn: () => void
   setExercise: ReturnType<typeof vi.fn>
   setTime: ReturnType<typeof vi.fn>
   setView: ReturnType<typeof vi.fn>
@@ -25,7 +26,7 @@ vi.mock('./Stage', () => ({
     setView = vi.fn()
     resize = vi.fn()
     dispose = vi.fn()
-    constructor(public canvas: HTMLCanvasElement, public body: unknown, public loseContext: () => void) {
+    constructor(public canvas: HTMLCanvasElement, public body: unknown, public loseContext: () => void, public drawn: () => void) {
       if (stages.fail) throw new Error('Error creating WebGL context.')
       stages.made.push(this)
     }
@@ -268,6 +269,17 @@ describe('การ์ดมวย', () => {
 describe('เมื่อแสดงภาพ 3D ไม่ได้', () => {
   const message = 'อุปกรณ์นี้แสดงภาพ 3D ไม่ได้'
 
+  it('ลองใหม่แล้วบอกว่ากำลังโหลดอีกครั้ง จนฉากใหม่วาดภาพแรก', async () => {
+    await open(<Viewer exercise={exercise} />)
+    act(() => stage().drawn())
+    expect(screen.queryByRole('status')).toBeNull()
+    act(() => stage().loseContext())
+    press('ลองใหม่')
+    expect(screen.getByRole('status')).toHaveTextContent('กำลังโหลดตัวละคร')
+    act(() => stage().drawn())
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('สร้างฉากไม่ได้แล้วเห็นข้อความ และลองใหม่สำเร็จ', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     stages.fail = true
@@ -303,7 +315,7 @@ describe('เมื่อแสดงภาพ 3D ไม่ได้', () => {
 describe('โหลดโมเดล', () => {
   const loading = () => screen.queryByRole('status')
 
-  it('ระหว่างโหลดบอกสถานะและเวลายังไม่เดิน โหลดเสร็จแล้วเริ่มเล่นจากต้น', async () => {
+  it('ระหว่างโหลดบอกสถานะและเวลายังไม่เดิน จนตัวละครขึ้นจริงแล้วเริ่มเล่นจากต้น', async () => {
     let finish: (body: unknown) => void = () => {}
     model.load.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     const { container } = await open(<Viewer exercise={exercise} />)
@@ -312,6 +324,10 @@ describe('โหลดโมเดล', () => {
     wait(3)
     expect(time()).toBe(0)
     await act(async () => finish(BODY))
+    // โมเดลมาแล้วแต่ฉากยังไม่ได้วาด ช่องยังว่างอยู่
+    expect(container.querySelector('canvas')).not.toBeNull()
+    expect(loading()).toHaveTextContent('กำลังโหลดตัวละคร')
+    act(() => stage().drawn())
     expect(loading()).toBeNull()
     expect(stage().body).toBe(BODY)
     expect(stage().setExercise).toHaveBeenCalledWith(exercise)
