@@ -29,16 +29,18 @@ export function Library() {
   const favorites = useLibrary((s) => s.favorites)
   const ready = useLibrary((s) => s.ready)
 
-  // ท่าโปรดตอนเปิดตัวกรองชุดนี้ ท่าที่เอาออกระหว่างดูจึงค้างที่เดิมให้กดคืนได้
+  // ท่าโปรดทุกท่าที่เคยเห็นตั้งแต่เปิดตัวกรองชุดนี้ รวมที่แท็บอื่นเพิ่งเพิ่ม ท่าที่เอาออกระหว่างดูจึงค้างที่เดิมให้กดคืนได้
   // โฟกัสไม่หลุด และการ์ดใบอื่นไม่เลื่อนมาอยู่ใต้นิ้ว เปลี่ยนตัวกรองแล้วจึงหายไป
-  const [opened, setOpened] = useState({ search, ready, favorites })
-  if (opened.search !== search || opened.ready !== ready) setOpened({ search, ready, favorites })
+  const [seen, setSeen] = useState({ search, ready, favorites })
+  if (seen.search !== search || seen.ready !== ready) setSeen({ search, ready, favorites })
+  else if (filters.favorite && favorites.some((id) => !seen.favorites.includes(id))) {
+    setSeen({ ...seen, favorites: [...seen.favorites, ...favorites] })
+  }
 
   // ไม่ได้กรองท่าโปรดต้องได้รายการเดิมเสมอ กดหัวใจแล้วจึงไม่ต้องคิดผลกรองใหม่ทั้งหน้า
   const { favorite: onlyFavorites } = filters
   const pool = useMemo(() => (onlyFavorites ? pick(favorites) : exercises), [onlyFavorites, favorites])
-  const listed = useMemo(
-    () => (onlyFavorites ? pick([...favorites, ...opened.favorites]) : exercises), [onlyFavorites, favorites, opened])
+  const listed = useMemo(() => (onlyFavorites ? pick(seen.favorites) : exercises), [onlyFavorites, seen])
   const groups = useMemo(() => groupByCategory(filterExercises(listed, filters)), [listed, filters])
   const shown = useMemo(() => groups.flatMap((g) => g.items), [groups])
   const waiting = onlyFavorites && !ready

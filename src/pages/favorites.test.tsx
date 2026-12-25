@@ -249,6 +249,17 @@ describe('เอาออกระหว่างกรองท่าโปร�
     expect(status()).toHaveTextContent('ยังไม่มีท่าโปรด')
   })
 
+  it('ท่าที่แท็บอื่นเพิ่งเพิ่มเข้ามาก็ค้างให้คืนได้เหมือนกัน', async () => {
+    await openWith(['squat'], '/?favorite=1')
+    save({ profile: PROFILE, favorites: ['squat', 'jab'], workoutSets: SETS })
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: KEY })) })
+    act(() => heart('แย็บ').focus())
+    await user.keyboard('{Enter}')
+    expect(cards()).toEqual(['สควอต', 'แย็บ'])
+    expect(card('แย็บ')).toHaveTextContent('เอาออกแล้ว')
+    expect(heart('แย็บ')).toHaveFocus()
+  })
+
   it('ไม่ได้กรองท่าโปรด การ์ดไม่บอกว่าเอาออก', async () => {
     await openWith(['squat'])
     await user.click(heart('สควอต'))

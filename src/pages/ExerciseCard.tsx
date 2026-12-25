@@ -39,8 +39,8 @@ export function ExerciseCard({ exercise, image, failed, muscle, removed, from }:
             <PersonStanding data-testid="no-image" aria-hidden strokeWidth={1} className="size-1/2 text-muted-foreground/60" />
           )}
           <PunchOrder phases={phases} />
-          {/* สูงเท่าปุ่มหัวใจและอยู่ข้างกัน จึงอ่านรู้ว่ากดหัวใจซ้ำเพื่อเอากลับ */}
-          {removed && <p className="absolute top-0 right-11 flex h-11 items-center text-sm">เอาออกแล้ว</p>}
+          {/* อยู่ข้างหัวใจ จึงอ่านรู้ว่ากดหัวใจซ้ำเพื่อเอากลับ */}
+          {removed && <p className="absolute top-1.5 right-9 text-sm leading-6">เอาออกแล้ว</p>}
         </div>
         <div className="flex flex-col gap-1 text-sm text-muted-foreground">
           <h3 className="text-lg leading-snug font-medium text-foreground group-hover:underline group-hover:underline-offset-4">{nameTh}</h3>
@@ -62,7 +62,11 @@ export function ExerciseCard({ exercise, image, failed, muscle, removed, from }:
           </p>
         </div>
       </Link>
-      <FavoriteButton exercise={exercise} className="absolute top-0 right-0 rounded-xl" />
+      {/* พื้นที่กด 44px แต่หัวใจชิดมุม จึงไม่ทับศีรษะหรือแขนของท่าใด */}
+      <FavoriteButton
+        exercise={exercise}
+        className="absolute top-0 right-0 items-start justify-end rounded-xl p-1.5 hover:bg-transparent"
+      />
     </div>
   )
 }
