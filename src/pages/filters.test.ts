@@ -6,7 +6,9 @@ import { readFilters, writeFilters } from './filters'
 const read = (search: string) => readFilters(new URLSearchParams(search))
 
 it('ตัวกรองทุกข้อไปกลับผ่าน URL ได้ครบ', () => {
-  const all: Filters = { category: 'cardio', query: 'เบอร์พี & 1-2', muscle: 'glutes', equipment: 'none', difficulty: 'hard' }
+  const all: Filters = {
+    category: 'cardio', query: 'เบอร์พี & 1-2', favorite: true, muscle: 'glutes', equipment: 'none', difficulty: 'hard',
+  }
   expect(read(writeFilters(all).toString())).toEqual(all)
 })
 
@@ -18,4 +20,8 @@ it('ไม่ได้กรองอะไร URL ไม่มีค่าต�
 
 it.each(['yoga', 'toString', '', 'Cardio'])('ค่าที่ไม่รู้จัก "%s" นับเป็นไม่กรอง โดยข้ออื่นยังใช้ได้', (bad) => {
   expect(read(`category=${bad}&muscle=${bad}&equipment=${bad}&difficulty=hard`)).toEqual({ ...NO_FILTERS, difficulty: 'hard' })
+})
+
+it.each(['', '0', 'true', 'squat'])('favorite=%s ไม่ใช่ค่าที่เว็บเขียน นับเป็นไม่กรอง', (bad) => {
+  expect(read(`favorite=${bad}`)).toEqual(NO_FILTERS)
 })

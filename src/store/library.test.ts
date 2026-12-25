@@ -56,6 +56,32 @@ describe('บันทึกและโหลดกลับ', () => {
   })
 })
 
+describe('ท่าโปรด', () => {
+  it('กดเพิ่มแล้วกดเอาออก เปิดเว็บใหม่ได้ผลเดิมทุกครั้ง โดยระดับกับชุดฝึกไม่เปลี่ยน', () => {
+    store({ ...FULL, favorites: [] })
+    openSite().getState().toggleFavorite('squat')
+    openSite().getState().toggleFavorite('jab')
+    expect(data(openSite().getState())).toEqual(FULL)
+    openSite().getState().toggleFavorite('squat')
+    expect(data(openSite().getState())).toEqual({ ...FULL, favorites: ['jab'] })
+    expect(stored().state).toEqual({ ...FULL, favorites: ['jab'] })
+  })
+
+  it('id ที่ซ้ำเอาออกหมดในครั้งเดียว ส่วน id ที่ไม่มีในคลังยังอยู่ เพราะอาจเป็นท่าของเว็บรุ่นใหม่กว่า', () => {
+    store({ ...FULL, favorites: ['squat', 'from-the-future', 'squat'] })
+    const site = openSite()
+    site.getState().toggleFavorite('squat')
+    expect(site.getState().favorites).toEqual(['from-the-future'])
+  })
+
+  it('บันทึกไม่ได้: ท่าโปรดยังใช้ได้ในหน้านี้และบอกว่าบันทึกไม่ได้', () => {
+    const site = openSite()
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+    site.getState().toggleFavorite('squat')
+    expect(site.getState()).toMatchObject({ favorites: ['squat'], saveFailed: true })
+  })
+})
+
 describe('ข้อมูลที่เสีย', () => {
   it.each([
     'ไม่ใช่ JSON', '{"state":', '', 'null', '5', '[]', '{}', '{"state":null,"version":1}', '{"state":"x","version":1}',
@@ -147,6 +173,7 @@ describe('ที่เก็บแบบ async เช่น Backend', () => {
     const { site, reads, setItem } = remote()
     expect(site.getState().ready).toBe(false)
     site.getState().setProfile({ level: 'intermediate' })
+    site.getState().toggleFavorite('squat')
     expect(setItem).not.toHaveBeenCalled()
     reads[0].resolve({ state: FULL, version: 1 })
     await settled()

@@ -13,6 +13,7 @@ export function readFilters(params: URLSearchParams): Filters {
   return {
     category: known('category', CATEGORY_IDS),
     query: params.get('q') ?? '',
+    favorite: params.get('favorite') === '1',
     muscle: known('muscle', MUSCLE_NAMES),
     equipment: known('equipment', EQUIPMENT_NAMES),
     difficulty: known('difficulty', DIFFICULTY_NAMES),
@@ -24,6 +25,7 @@ export function writeFilters({ query, ...choices }: Filters): URLSearchParams {
   const params = new URLSearchParams()
   if (choices.category) params.set('category', choices.category)
   if (query.trim()) params.set('q', query)
+  if (choices.favorite) params.set('favorite', '1')
   for (const name of ['muscle', 'equipment', 'difficulty'] as const) {
     const value = choices[name]
     if (value) params.set(name, value)

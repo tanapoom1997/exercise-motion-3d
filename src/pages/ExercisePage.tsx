@@ -12,6 +12,7 @@ import type { Exercise } from '../exercises/types'
 import type { Muscle } from '../figure/parts'
 import { useLibrary } from '../store/library'
 import { BackToLibrary } from './BackToLibrary'
+import { FavoriteButton } from './FavoriteButton'
 import { MuscleName } from './MuscleName'
 import { NotFound } from './NotFound'
 import { Recommendation } from './Recommendation'
@@ -43,8 +44,9 @@ function Details({ exercise }: { exercise: Exercise }) {
   useTitle(exercise.nameTh)
   return (
     <main className="flex flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 xl:grid-cols-[minmax(0,1fr)_27rem] xl:gap-x-14">
-      <div className="bg-background lg:sticky lg:top-0 lg:z-20 lg:col-span-2 lg:py-1.5">
+      <div className="flex justify-between bg-background lg:sticky lg:top-0 lg:z-20 lg:col-span-2 lg:py-1.5">
         <BackToLibrary />
+        <FavoriteButton exercise={exercise} className="-mr-2.5 gap-2">ท่าโปรด</FavoriteButton>
       </div>
       <Summary exercise={exercise} />
       {/*

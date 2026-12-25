@@ -20,6 +20,8 @@ type Library = LibraryState & {
   /** ตัวเลือกล่าสุดใช้ได้เฉพาะจนกว่าจะปิดเว็บ */
   saveFailed: boolean
   setProfile: (patch: Partial<Profile>) => void
+  /** เพิ่มเข้าหรือเอาออกจากท่าโปรด */
+  toggleFavorite: (id: string) => void
 }
 
 const VERSION = 1
@@ -31,6 +33,10 @@ export function createLibrary(storage: PersistStorage<LibraryState>) {
       profile: DEFAULT_PROFILE, favorites: [], workoutSets: [], ready: false, saveFailed: false,
       setProfile: (patch) => {
         if (get().ready) set({ profile: { ...get().profile, ...patch } })
+      },
+      toggleFavorite: (id) => {
+        const { ready, favorites } = get()
+        if (ready) set({ favorites: favorites.includes(id) ? favorites.filter((other) => other !== id) : [...favorites, id] })
       },
     }),
     {
