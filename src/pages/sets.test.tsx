@@ -63,6 +63,11 @@ const alert = () => screen.queryByRole('alert')
 /** แถวในหน้าชุดเดียว รวมแถวที่เพิ่งเอาออก */
 const rows = () => within(screen.getByRole('list', { name: 'ท่าในชุด' })).getAllByRole('listitem')
 const names = () => rows().map((row) => within(row).getByRole('heading', { level: 2 }).textContent)
+/** กดย้อนกลับของเบราว์เซอร์และรอจนย้อนจริง ไม่รอแล้วการย้อนจะไปเกิดในเทสต์ถัดไป */
+const goBack = () => act(() => new Promise<void>((done) => {
+  window.addEventListener('popstate', () => done(), { once: true })
+  window.history.back()
+}))
 const retype = async (field: HTMLElement, text: string) => {
   await user.clear(field)
   if (text) await user.type(field, text)
@@ -352,7 +357,7 @@ describe('ลบชุดฝึก', () => {
     expect(address()).toBe('#/sets')
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['วันแขน'])
     expect(saved()).toEqual(stateOf(ARMS))
-    act(() => window.history.back())
+    await goBack()
     await page('ชุดฝึก')
     await reload('/sets')
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
